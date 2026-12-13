@@ -121,7 +121,16 @@ export class Terrain {
     return pad;
   }
 
+  /** Colour step for the pixel look (0 = smooth). Gradients from the soft class fields become flat colour bands. */
+  static posterize = 0;
   private redraw(cx: number, cy: number, ch: Chunk, S: number) {
+    this.redrawRaw(cx, cy, ch, S);
+    const q = Terrain.posterize; if (!q || !ch.s) return;
+    const g = ch.canvas.getContext('2d')!, N = ch.canvas.width, im = g.getImageData(0, 0, N, N), d = im.data;
+    for (let i = 0; i < d.length; i += 4) { d[i] = Math.round(d[i] / q) * q; d[i + 1] = Math.round(d[i + 1] / q) * q; d[i + 2] = Math.round(d[i + 2] / q) * q; d[i + 3] = d[i + 3] > 127 ? 255 : 0; }
+    g.putImageData(im, 0, 0);
+  }
+  private redrawRaw(cx: number, cy: number, ch: Chunk, S: number) {
     const N = CHUNK * S; ch.canvas.width = ch.canvas.height = N; ch.s = S; ch.dirty = false; ch.fast = false;
     const ctx = ch.canvas.getContext('2d')!, P = CHUNK + 2 * R;
     this.ensureNeighbours(cx, cy, ch);
@@ -193,7 +202,7 @@ export class Terrain {
    */
   draw(ctx: CanvasRenderingContext2D, v: { x0: number; y0: number; x1: number; y1: number }, pxPerCell: number, budgetMs = Infinity, pixel = false): boolean {
     let pending = false;
-    const need = pixel ? 3 : pxPerCell <= 1 ? 1 : pxPerCell <= 2 ? 2 : 3, t0 = performance.now();   // pixel look: always ~1.3 world units per pixel, drawn without smoothing
+    const need = pixel ? 4 : pxPerCell <= 1 ? 1 : pxPerCell <= 2 ? 2 : 3, t0 = performance.now();   // pixel look: always 1 world unit per pixel, drawn without smoothing
     ctx.imageSmoothingEnabled = !pixel;
     for (const [k, ch] of this.chunks) {
       const [cx, cy] = k.split(',').map(Number), wx = cx * CHUNK_WORLD, wy = cy * CHUNK_WORLD;

@@ -27,7 +27,7 @@ export const LINE_STYLE = LINE_DEF;
 /** Drawing order: areas underneath, then water, roads, borders. */
 const LINE_ORDER = ['field', 'park', 'hill', 'district', 'plaza', 'river', 'stream', 'canal', 'path', 'dirt', 'road', 'cobble', 'avenue', 'alley', 'border', 'fence', 'hedge', 'palisade', 'wall'];
 
-export const labelFont = (l: Label) => `600 ${l.size}px Palatino, "Palatino Linotype", Georgia, serif`;
+export const labelFont = (l: Label) => `700 ${l.size}px "Pixelify Sans", Palatino, Georgia, serif`;
 
 export function tracePath(ctx: CanvasRenderingContext2D, p: [number, number][], closed = false) {
   const n = p.length;
@@ -194,7 +194,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, f: Frame, z: number, v:
   }
   // title ribbon
   if (f.title) {
-    const fs = m * 1.5; ctx.font = `700 ${fs}px Palatino, "Palatino Linotype", Georgia, serif`; (ctx as any).letterSpacing = `${fs * 0.12}px`;
+    const fs = m * 1.5; ctx.font = `700 ${fs}px "Pixelify Sans", Palatino, Georgia, serif`; (ctx as any).letterSpacing = `${fs * 0.12}px`;
     const tw = ctx.measureText(f.title).width + fs * 1.6, cx = f.x0 + w / 2, cy = f.y0 - m * 0.5;
     ctx.beginPath(); ctx.moveTo(cx - tw / 2 - fs * 0.9, cy - fs * 0.7); ctx.lineTo(cx - tw / 2, cy - fs * 0.7); ctx.quadraticCurveTo(cx, cy - fs * 1.0, cx + tw / 2, cy - fs * 0.7); ctx.lineTo(cx + tw / 2 + fs * 0.9, cy - fs * 0.7);
     ctx.lineTo(cx + tw / 2 + fs * 0.5, cy + fs * 0.05); ctx.lineTo(cx + tw / 2 + fs * 0.9, cy + fs * 0.8); ctx.lineTo(cx + tw / 2, cy + fs * 0.8); ctx.quadraticCurveTo(cx, cy + fs * 0.5, cx - tw / 2, cy + fs * 0.8); ctx.lineTo(cx - tw / 2 - fs * 0.9, cy + fs * 0.8);
@@ -254,7 +254,18 @@ const local = (b: Box, lx: number, ly: number): [number, number] => [b.x + lx * 
 /** World positions of the rotate handle (above the box) and the scale handle (bottom-right corner). */
 export function handlePositions(b: Box, z: number) { return { rotate: local(b, 0, -(b.hh + 26 / z)), scale: local(b, b.hw, b.hh), top: local(b, 0, -b.hh) }; }
 
-let lineBuf: HTMLCanvasElement | null = null;
+const bufs = new Map<string, HTMLCanvasElement>();
+/** Pixel look: runs `fn` against a small canvas (1 pixel = pxs device pixels) and draws it back scaled up with hard edges. k = scale of that canvas. */
+function viaBuffer(ctx: CanvasRenderingContext2D, key: string, W: number, H: number, dpr: number, cam: Cam, z: number, pxs: number, fn: (b: CanvasRenderingContext2D, k: number) => void) {
+  const bw = Math.ceil(W * dpr / pxs) + 2, bh = Math.ceil(H * dpr / pxs) + 2;
+  let c = bufs.get(key); if (!c) { c = document.createElement('canvas'); bufs.set(key, c); }
+  if (c.width !== bw || c.height !== bh) { c.width = bw; c.height = bh; }
+  const b = c.getContext('2d')!, k = z * dpr / pxs;
+  b.setTransform(1, 0, 0, 1, 0, 0); b.clearRect(0, 0, bw, bh); b.setLineDash([]);
+  b.setTransform(k, 0, 0, k, (W / 2 - cam.x * z) * dpr / pxs, (H / 2 - cam.y * z) * dpr / pxs);
+  fn(b, k);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false; ctx.drawImage(c, 0, 0, bw * pxs, bh * pxs); ctx.restore();
+}
 function drawLines(ctx: CanvasRenderingContext2D, doc: Doc, z: number, showAll: boolean) {
   const byType = new Map<string, Line[]>();
   for (const l of doc.lines) { if (!LINE_DEF[l.type] || !(showAll || z >= LINE_DEF[l.type].minZoom)) continue; (byType.get(l.type) ?? byType.set(l.type, []).get(l.type)!).push(l); }
@@ -275,15 +286,8 @@ export function render(ctx: CanvasRenderingContext2D, doc: Doc, cam: Cam, W: num
 
   if (layers.lines) {
     const pxs = look.pixel ? look.artPx * z * dpr : 0;               // device pixels per art pixel
-    if (pxs > 1.6) {                                                  // pixel look: draw the lines small, then blow them up without smoothing
-      const bw = Math.ceil(W * dpr / pxs) + 2, bh = Math.ceil(H * dpr / pxs) + 2;
-      if (!lineBuf) lineBuf = document.createElement('canvas');
-      if (lineBuf.width !== bw || lineBuf.height !== bh) { lineBuf.width = bw; lineBuf.height = bh; } else lineBuf.getContext('2d')!.clearRect(0, 0, bw, bh);
-      const b = lineBuf.getContext('2d')!, k = z * dpr / pxs;
-      b.setTransform(k, 0, 0, k, (W / 2 - cam.x * z) * dpr / pxs, (H / 2 - cam.y * z) * dpr / pxs); b.setLineDash([]);
-      drawLines(b, doc, k, showAll);
-      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false; ctx.drawImage(lineBuf, 0, 0, bw * pxs, bh * pxs); ctx.restore();
-    } else drawLines(ctx, doc, z, showAll);
+    if (pxs > 1.6) viaBuffer(ctx, 'lines', W, H, dpr, cam, z, pxs, (b, k) => drawLines(b, doc, k, showAll));   // pixel look: draw small, blow up without smoothing
+    else drawLines(ctx, doc, z, showAll);
   }
 
   const vis = !layers.sprites ? [] : doc.sprites.filter(s => {
@@ -299,8 +303,10 @@ export function render(ctx: CanvasRenderingContext2D, doc: Doc, cam: Cam, W: num
   }
   ctx.imageSmoothingEnabled = true;
   if (doc.frame && layers.terrain) drawFrame(ctx, doc.frame, z, { x0, y0, x1, y1 });
-  if (layers.labels) for (const l of doc.labels) if (vis_(l.minZoom, l.maxZoom)) {
-    const off = labelOffsets?.get(l); drawLabel(ctx, off ? { ...l, x: l.x + off[0], y: l.y + off[1] } : l);
+  if (layers.labels) {
+    const drawAll = (c: CanvasRenderingContext2D) => { for (const l of doc.labels) if (vis_(l.minZoom, l.maxZoom)) { const off = labelOffsets?.get(l); drawLabel(c, off ? { ...l, x: l.x + off[0], y: l.y + off[1] } : l); } };
+    const lpx = look.pixel ? look.artPx * 1.6 * z * dpr : 0;           // text pixels are a bit bigger than sprite pixels so the letters stay readable
+    if (lpx > 1.6) viaBuffer(ctx, 'labels', W, H, dpr, cam, z, lpx, b => drawAll(b)); else drawAll(ctx);
   }
   if (!ov) return pending;
 

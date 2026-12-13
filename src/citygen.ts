@@ -27,7 +27,7 @@ const POOL: Record<Culture, { homes: string[]; shops: string[]; huts: string[]; 
   zwerge: { homes: range('wohn_z', 10), huts: ['huette3', 'wohn_z1', 'wohn_z8'], trees: ['tanne_dunkel', 'rock', 'bush'], keep: ['zwergenfestung', 'zwergenhalle'], wall: 'wall',
     shops: ['laden_zwergenschmiede', 'laden_ruestung', 'laden_waffen', 'laden_taverne', 'laden_alchemist', 'laden_juwelier', 'laden_gilde', 'laden_zwergenschmiede', 'laden_bank'],
     names: [['Khaz', 'Dur', 'Bar', 'Thor', 'Gim', 'Kaz', 'Mor', 'Bal', 'Dwal', 'Gron'], ['-Dûm', '-Grund', '-heim', '-Baraz', '-Zahl', '-gard', '-Hall']] },
-  wueste: { homes: range('wohn_w', 10), huts: ['wohn_w1', 'wohn_w9', 'tent', 'wohn_w5'], trees: ['palm', 'cactus', 'dune', 'rock'], keep: ['wuestenpalast'], wall: 'wall',
+  wueste: { homes: range('wohn_w', 10), huts: ['wohn_w1', 'wohn_w9', 'tent', 'wohn_w5'], trees: ['palm', 'cactus', 'bush', 'rock'], keep: ['wuestenpalast'], wall: 'wall',
     shops: ['laden_wuestenbasar', 'laden_gewuerz', 'laden_wuestenbasar', 'laden_haendler', 'laden_taverne', 'laden_toepfer', 'laden_juwelier', 'laden_badehaus', 'laden_alchemist', 'laden_heiler'],
     names: [['Al', 'Sa', 'Kha', 'Ra', 'Zah', 'Ma', 'Be', 'Ta', 'Ha', 'Nur'], ['-hara', '-mir', '-dun', '-zar', '-bad', '-rim', '-yat']] },
   nord: { homes: range('wohn_n', 10), huts: ['huette1', 'huette2', 'huette3', 'wohn_n1', 'wohn_n3'], trees: ['tanne_schnee', 'tanne_schnee_hoch', 'tanne_dunkel', 'rock'], keep: ['methalle', 'holzburg'], wall: 'palisade',

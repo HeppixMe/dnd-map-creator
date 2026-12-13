@@ -5,6 +5,10 @@ CC0 bevorzugt, CC-BY mit Namensnennung. Kein NC, kein ND, nichts ohne klare Lize
 
 ## Im Repository
 
+Eigene Arbeit: `public/sprites/mountain.png` und `public/sprites/range.png` (Berg, Gebirgskette). Sie sind im Stil
+und in der Palette der Kenney-Sprites gezeichnet, weil das Paket keine Berge enthält. Erzeugt mit
+`tools/make_mountains.py`, freigegeben unter CC0 (wie der Rest des Projekts unter MIT nutzbar).
+
 | Paket | Autor | URL | Lizenz | Prüfdatum |
 |---|---|---|---|---|
 | RTS Pack: Medieval | Kenney Vleugels (Kenney.nl) | https://kenney.nl/assets/medieval-rts | CC0 1.0 | 2026-12-13 |
@@ -52,5 +56,4 @@ verschoben. Die Tabelle nennt die Nummern aus dem Retina-Ordner.
 
 ## Lücken
 
-Medieval RTS enthält keine Berg-Symbole. Als Gebirge dienen vorerst Felsmassive. Für
-echte Bergsymbole oder Flussmarken wäre ein weiteres CC0-Paket im selben flachen Stil nötig.
+Flussmarken, Hügel und Wüsten-/Schneesymbole fehlen. Weitere Sprites bitte nur nach Lizenzprüfung ergänzen.

@@ -1,4 +1,5 @@
-// Sprite registry. Art: Kenney "RTS Pack: Medieval" (CC0), see ASSETS.md.
+// Sprite registry. Art: Kenney "RTS Pack: Medieval" (CC0) plus own mountain sprites
+// (tools/make_mountains.py), see ASSETS.md.
 // Images are tightly cropped from the Retina PNGs; w/h are the source pixel size,
 // `k` converts source pixels to world units, minZoom/maxZoom is the visible zoom range.
 export interface SpriteKind {
@@ -10,6 +11,8 @@ const def = (id: string, label: string, w: number, h: number, k: number, minZoom
   return { id, label, w, h, k, minZoom, maxZoom, img };
 };
 export const SPRITES: SpriteKind[] = [
+  def('mountain', 'Berg', 166, 132, 0.8, 0, 3),
+  def('range', 'Gebirgskette', 310, 162, 0.9, 0, 1.5),
   def('crag', 'Felsmassiv', 76, 70, 1.3, 0, 2),
   def('rock', 'Fels', 76, 70, 0.4, 0.8, 99),
   def('tree', 'Laubbaum', 38, 92, 0.5, 0.4, 99),

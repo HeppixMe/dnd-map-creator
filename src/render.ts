@@ -1,15 +1,20 @@
 import type { Doc, Label, Line, LineType, Sprite } from './doc';
 import { spriteById, worldSize } from './sprites';
+import { CELL } from './terrain';
+import type { Layers } from './types';
 
 export type Sel = { type: 'sprite'; obj: Sprite } | { type: 'line'; obj: Line } | { type: 'label'; obj: Label } | null;
 export interface Cam { x: number; y: number; zoom: number }
 export interface Overlay {
   sel: Sel;
+  hover: Sel;
+  ghost: { kind: string; x: number; y: number } | null;   // sprite preview under the cursor
   draft: { type: LineType; pts: [number, number][] } | null;
   cursor: [number, number] | null;      // world position
   ring: number | null;                  // brush radius in screen px
 }
 
+export const ALL_LAYERS: Layers = { terrain: true, lines: true, sprites: true, labels: true };
 export const visible = (min: number, max: number, z: number) => z >= min && z < max;
 
 export const LINE_STYLE: Record<LineType, { w: number; minPx: number; color: string; edge: string | null; dash: number[]; minZoom: number }> = {
@@ -48,19 +53,34 @@ export function labelHalfSize(ctx: CanvasRenderingContext2D, l: Label) {
   const w = ctx.measureText(l.text).width; ctx.restore(); return { hw: w / 2, hh: l.size * 0.6 };
 }
 
-export function render(ctx: CanvasRenderingContext2D, doc: Doc, cam: Cam, W: number, H: number, dpr: number, ov?: Overlay) {
-  const z = cam.zoom;
+/** showAll: ignore the zoom ranges and draw every object (used by the whole-map export). */
+/** Box (centre, rotation, half sizes) of a selected sprite or label, in world units. */
+export function selBox(ctx: CanvasRenderingContext2D, sel: Sel) {
+  if (sel?.type === 'sprite') { const { w, h } = worldSize(spriteById(sel.obj.kind), sel.obj.scale); return { x: sel.obj.x, y: sel.obj.y, rot: sel.obj.rot, hw: w / 2, hh: h / 2 }; }
+  if (sel?.type === 'label') { const { hw, hh } = labelHalfSize(ctx, sel.obj); return { x: sel.obj.x, y: sel.obj.y, rot: sel.obj.rot, hw, hh }; }
+  return null;
+}
+type Box = NonNullable<ReturnType<typeof selBox>>;
+const local = (b: Box, lx: number, ly: number): [number, number] => [b.x + lx * Math.cos(b.rot) - ly * Math.sin(b.rot), b.y + lx * Math.sin(b.rot) + ly * Math.cos(b.rot)];
+/** World positions of the rotate handle (above the box) and the scale handle (bottom-right corner). */
+export function handlePositions(b: Box, z: number) { return { rotate: local(b, 0, -(b.hh + 26 / z)), scale: local(b, b.hw, b.hh), top: local(b, 0, -b.hh) }; }
+
+/** Options: ov = editor overlays (omitted for exports), showAll = ignore zoom ranges, layers = visibility toggles. */
+export interface RenderOpts { ov?: Overlay; showAll?: boolean; layers?: Layers }
+export function render(ctx: CanvasRenderingContext2D, doc: Doc, cam: Cam, W: number, H: number, dpr: number, opts: RenderOpts = {}) {
+  const { ov, showAll = false, layers = ALL_LAYERS } = opts;
+  const z = cam.zoom, vis_ = (min: number, max: number) => showAll || visible(min, max, z);
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.setLineDash([]);
   ctx.fillStyle = '#2c5f8a'; ctx.fillRect(0, 0, W * dpr, H * dpr);
   ctx.setTransform(z * dpr, 0, 0, z * dpr, (W / 2 - cam.x * z) * dpr, (H / 2 - cam.y * z) * dpr);
   const x0 = cam.x - W / 2 / z, y0 = cam.y - H / 2 / z, x1 = cam.x + W / 2 / z, y1 = cam.y + H / 2 / z;
-  doc.terrain.draw(ctx, { x0, y0, x1, y1 });
+  if (layers.terrain) doc.terrain.draw(ctx, { x0, y0, x1, y1 }, z * dpr * CELL, ov ? 10 : Infinity);
 
-  for (const t of ['river', 'road', 'border'] as LineType[])
-    for (const l of doc.lines) if (l.type === t && z >= LINE_STYLE[t].minZoom) drawLine(ctx, t, l.pts, z);
+  if (layers.lines) for (const t of ['river', 'road', 'border'] as LineType[])
+    for (const l of doc.lines) if (l.type === t && (showAll || z >= LINE_STYLE[t].minZoom)) drawLine(ctx, t, l.pts, z);
 
-  const vis = doc.sprites.filter(s => {
-    const k = spriteById(s.kind); if (!k || !visible(k.minZoom, k.maxZoom, z)) return false;
+  const vis = !layers.sprites ? [] : doc.sprites.filter(s => {
+    const k = spriteById(s.kind); if (!k || !vis_(k.minZoom, k.maxZoom)) return false;
     const m = Math.max(k.w, k.h) * k.k * s.scale;
     return s.x > x0 - m && s.x < x1 + m && s.y > y0 - m && s.y < y1 + m;
   }).sort((a, b) => a.y - b.y);
@@ -69,22 +89,30 @@ export function render(ctx: CanvasRenderingContext2D, doc: Doc, cam: Cam, W: num
     if (!k.img.complete || !k.img.naturalWidth) continue;
     ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot); ctx.drawImage(k.img, -w / 2, -h / 2, w, h); ctx.restore();
   }
-  for (const l of doc.labels) if (visible(l.minZoom, l.maxZoom, z)) drawLabel(ctx, l);
+  if (layers.labels) for (const l of doc.labels) if (vis_(l.minZoom, l.maxZoom)) drawLabel(ctx, l);
   if (!ov) return;
 
   // ---- editor overlays ----
+  if (ov.ghost) {
+    const k = spriteById(ov.ghost.kind), { w, h } = worldSize(k, 1);
+    if (k.img.complete && k.img.naturalWidth) { ctx.globalAlpha = 0.55; ctx.drawImage(k.img, ov.ghost.x - w / 2, ov.ghost.y - h / 2, w, h); ctx.globalAlpha = 1; }
+  }
+  const outline = (sel: Sel, color: string, width: number, dashed: boolean) => {
+    if (!sel) return; ctx.lineWidth = width / z; ctx.strokeStyle = color; ctx.setLineDash(dashed ? [6 / z, 4 / z] : []);
+    if (sel.type === 'line') { tracePath(ctx, sel.obj.pts); ctx.stroke(); ctx.setLineDash([]); return; }
+    const b = selBox(ctx, sel)!; ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.rot); ctx.strokeRect(-b.hw, -b.hh, b.hw * 2, b.hh * 2); ctx.restore(); ctx.setLineDash([]);
+  };
+  if (ov.hover && (!ov.sel || ov.hover.obj !== ov.sel.obj)) outline(ov.hover, 'rgba(255,255,255,0.8)', 1.5, false);
   const sel = ov.sel;
-  ctx.lineWidth = 2 / z; ctx.strokeStyle = '#ffd24a';
-  if (sel?.type === 'sprite') {
-    const k = spriteById(sel.obj.kind), { w, h } = worldSize(k, sel.obj.scale);
-    ctx.save(); ctx.translate(sel.obj.x, sel.obj.y); ctx.rotate(sel.obj.rot); ctx.strokeRect(-w / 2, -h / 2, w, h); ctx.restore();
-  } else if (sel?.type === 'label') {
-    const { hw, hh } = labelHalfSize(ctx, sel.obj);
-    ctx.save(); ctx.translate(sel.obj.x, sel.obj.y); ctx.rotate(sel.obj.rot); ctx.setLineDash([6 / z, 4 / z]); ctx.strokeRect(-hw, -hh, hw * 2, hh * 2); ctx.restore();
-  } else if (sel?.type === 'line') {
-    tracePath(ctx, sel.obj.pts); ctx.setLineDash([8 / z, 5 / z]); ctx.stroke(); ctx.setLineDash([]);
-    const r = 5 / z; ctx.fillStyle = '#fff';
+  if (sel) outline(sel, '#ffd24a', 2, sel.type !== 'sprite');
+  if (sel?.type === 'line') {
+    const r = 5 / z; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 1.5 / z;
     for (const [px, py] of sel.obj.pts) { ctx.fillRect(px - r, py - r, 2 * r, 2 * r); ctx.strokeRect(px - r, py - r, 2 * r, 2 * r); }
+  } else if (sel) {
+    const b = selBox(ctx, sel)!, hp = handlePositions(b, z), r = 5 / z;
+    ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 1.5 / z; ctx.beginPath(); ctx.moveTo(hp.top[0], hp.top[1]); ctx.lineTo(hp.rotate[0], hp.rotate[1]); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(hp.rotate[0], hp.rotate[1], r * 1.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillRect(hp.scale[0] - r, hp.scale[1] - r, 2 * r, 2 * r); ctx.strokeRect(hp.scale[0] - r, hp.scale[1] - r, 2 * r, 2 * r);
   }
   if (ov.draft && ov.draft.pts.length) {
     const pts = [...ov.draft.pts]; if (ov.cursor) pts.push(ov.cursor);
@@ -96,6 +124,7 @@ export function render(ctx: CanvasRenderingContext2D, doc: Doc, cam: Cam, W: num
   if (ov.ring && ov.cursor) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.beginPath(); ctx.arc((ov.cursor[0] - cam.x) * z + W / 2, (ov.cursor[1] - cam.y) * z + H / 2, ov.ring, 0, Math.PI * 2);
-    ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.stroke();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.stroke();
+    ctx.beginPath(); ctx.arc((ov.cursor[0] - cam.x) * z + W / 2, (ov.cursor[1] - cam.y) * z + H / 2, 1.5, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
   }
 }

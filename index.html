@@ -5,22 +5,79 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Weltenkarte – Karteneditor</title>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#1d3b5c;font:14px system-ui,sans-serif}
-  canvas{display:block;width:100vw;height:100vh;touch-action:none}
-  #bar{position:fixed;top:8px;left:8px;display:flex;flex-wrap:wrap;gap:4px;background:#2b2118e6;padding:6px;border-radius:8px;max-width:calc(100vw - 32px)}
-  #bar button,#bar select{background:#f1e4c3;border:1px solid #6b5636;border-radius:5px;padding:5px 9px;cursor:pointer;font:inherit}
-  #bar button:disabled{opacity:.4;cursor:default}
-  #bar .grp{display:flex;gap:4px;align-items:center;padding-right:8px;margin-right:4px;border-right:1px solid #6b5636}
-  #bar .grp:last-child{border-right:0}
-  #bar button.on{background:#d9a441;font-weight:600}
-  #bar .sep{width:1px;background:#6b5636;margin:0 4px}
-  #hud{position:fixed;bottom:8px;left:8px;background:#2b2118e6;color:#f1e4c3;padding:5px 10px;border-radius:8px}
+  :root{--bg:#1e1b18;--panel:#2a2622;--panel2:#332e29;--line:#4a423a;--text:#efe6d2;--mute:#a79a82;--accent:#e0a93b;--accent2:#ffd24a}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font:13px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;user-select:none}
+  #app{display:grid;height:100vh;grid-template-columns:56px 1fr 272px;grid-template-rows:46px 1fr 26px;grid-template-areas:"top top top" "tools canvas side" "status status status"}
+  #top{grid-area:top;display:flex;align-items:center;gap:6px;padding:0 10px;background:var(--panel);border-bottom:1px solid var(--line)}
+  #top .brand{font-weight:700;margin-right:8px;letter-spacing:.2px}
+  #top .spacer{flex:1}
+  .grp{display:flex;align-items:center;gap:2px;padding:0 6px;border-left:1px solid var(--line)}
+  .grp:first-of-type{border-left:0}
+  button{font:inherit;color:inherit;background:transparent;border:1px solid transparent;border-radius:6px;padding:5px 9px;cursor:pointer}
+  button:hover{background:var(--panel2);border-color:var(--line)}
+  button:disabled{opacity:.35;cursor:default;background:transparent;border-color:transparent}
+  button.on{background:var(--accent);color:#2a1d08;font-weight:600}
+  .seg{gap:0;padding:2px;border:1px solid var(--line);border-radius:7px}
+  .seg button{border-radius:5px}
+  #zoomlabel{min-width:44px;text-align:center;color:var(--mute);font-variant-numeric:tabular-nums}
+  #tools{grid-area:tools;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0;background:var(--panel);border-right:1px solid var(--line)}
+  #tools button{width:42px;height:42px;padding:0;font-size:19px;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+  #tools button small{font-size:9px;margin-top:2px;opacity:.75}
+  #tools .sp{flex:1}
+  [data-tip]:hover::after{content:attr(data-tip);position:absolute;left:calc(100% + 8px);top:50%;transform:translateY(-50%);white-space:nowrap;background:#000d;color:#fff;font-size:12px;font-weight:400;padding:4px 8px;border-radius:5px;pointer-events:none;z-index:30}
+  #top [data-tip]{position:relative}
+  #top [data-tip]:hover::after{left:50%;top:calc(100% + 8px);transform:translateX(-50%)}
+  #canvaswrap{grid-area:canvas;position:relative;min-width:0;min-height:0;overflow:hidden}
+  canvas{display:block;width:100%;height:100%;touch-action:none}
+  #side{grid-area:side;background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;display:flex;flex-direction:column}
+  #side section{padding:12px;border-bottom:1px solid var(--line)}
+  #side h3{margin:0 0 8px;font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--mute);font-weight:600}
+  #side .row{display:flex;align-items:center;gap:8px;margin:6px 0}
+  #side .row label{width:64px;color:var(--mute);flex:none}
+  #side .row .val{width:44px;text-align:right;color:var(--mute);font-variant-numeric:tabular-nums;flex:none}
+  #side input[type=range]{flex:1;min-width:0;accent-color:var(--accent)}
+  #side input[type=text]{flex:1;min-width:0;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit;user-select:text}
+  #side input[type=text]:focus{outline:2px solid var(--accent);border-color:transparent}
+  #side .note{color:var(--mute);font-size:12px;margin:8px 0 0}
+  #side select{flex:1;min-width:0;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px;font:inherit}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel2);padding:5px 9px}
+  .chip.on{border-color:var(--accent2);background:#4a3a1b;color:var(--text);font-weight:600}
+  .chip i{display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid #0006}
+  .chip svg{width:34px;height:10px}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .grid button{height:58px;padding:3px;border:1px solid var(--line);background:#cdbf8a55;display:flex;align-items:center;justify-content:center}
+  .grid button img{max-width:100%;max-height:100%;object-fit:contain;pointer-events:none}
+  .grid button.on{border-color:var(--accent2);background:#e0a93b66;box-shadow:0 0 0 1px var(--accent2)}
+  .actions{display:flex;gap:6px;margin-top:10px}
+  .actions button{flex:1;border-color:var(--line);background:var(--panel2)}
+  .actions button.danger:hover{background:#7a2b25;border-color:#a33}
+  .layer{display:flex;align-items:center;gap:8px;padding:3px 0;cursor:pointer}
+  .layer input{accent-color:var(--accent)}
+  #status{grid-area:status;display:flex;justify-content:space-between;align-items:center;padding:0 12px;background:var(--panel);border-top:1px solid var(--line);color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden}
+  #status span{overflow:hidden;text-overflow:ellipsis}
+  #toasts{position:fixed;bottom:40px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;z-index:50;pointer-events:none}
+  .toast{background:#000d;color:#fff;padding:8px 14px;border-radius:8px;animation:fade .25s}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}}
+  #intro{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);width:min(520px,90%);background:#2a2622ee;border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:0 8px 30px #0008}
+  #intro h4{margin:0 0 6px;font-size:14px} #intro ol{margin:6px 0 10px;padding-left:18px;color:var(--mute)} #intro ol b{color:var(--text)}
+  dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:18px 22px;max-width:560px}
+  dialog::backdrop{background:#0008}
+  dialog table{border-collapse:collapse;width:100%} dialog td{padding:3px 8px;border-bottom:1px solid var(--line)} dialog td:first-child{white-space:nowrap;color:var(--accent2);font-family:ui-monospace,monospace}
+  kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:0 5px;font-family:ui-monospace,monospace;font-size:11px}
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
-<div id="bar"></div>
-<div id="hud"></div>
+<div id="app">
+  <header id="top"></header>
+  <nav id="tools" aria-label="Werkzeuge"></nav>
+  <div id="canvaswrap"><canvas id="c"></canvas></div>
+  <aside id="side"><section id="props"></section><section id="layers"></section></aside>
+  <footer id="status"><span id="hint"></span><span id="coords"></span></footer>
+</div>
+<div id="toasts"></div>
+<dialog id="help"></dialog>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

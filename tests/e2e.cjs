@@ -57,7 +57,7 @@ const P = (x, y) => [OX + x, OY + y];
   await p.click('[data-level-zoom=region]'); await p.waitForTimeout(450);
   await stroke([[250, 250], [600, 200], [850, 300], [800, 560], [500, 600], [280, 450], [250, 250]]);
   const t1 = await S(); ok(t1.land > 100, `terrain painted (${t1.land} cells)`);
-  ok(await p.locator('[data-action=undo]').isEnabled(), 'undo button enabled');
+  await p.waitForFunction(() => !document.querySelector('[data-action=undo]').disabled, null, { timeout: 8000 }).catch(() => {}); ok(await p.locator('[data-action=undo]').isEnabled(), 'undo button enabled');
   await p.keyboard.press('Control+z'); ok((await S()).land === 0, 'Ctrl+Z removes whole stroke'); await frame();
   ok(await p.locator('[data-action=redo]').isEnabled(), 'redo button enabled');
   await p.click('[data-action=redo]'); ok((await S()).land === t1.land, 'redo button restores stroke');

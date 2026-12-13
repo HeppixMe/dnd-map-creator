@@ -14,6 +14,14 @@ Die Vorlagen sind Vektorzeichnungen im selben Stil, erzeugt von `tools/make_spri
 
 Auch das Terrain (Küstenlinie, Flachwasser, Wellenlinien) und die Linienstile werden im Code gezeichnet.
 
+## Schrift
+
+| Paket | Autor | URL | Lizenz | Geprüft |
+|---|---|---|---|---|
+| Pixelify Sans (Latin, 400 und 700, woff2) | The Pixelify Sans Project Authors | https://github.com/eifetx/Pixelify-Sans (Dateien aus npm `@fontsource/pixelify-sans` 5.3.1) | SIL Open Font License 1.1 (Weitergabe mit Lizenztext erlaubt), Kopie in `public/fonts/Pixelify-Sans-OFL.txt` | 2026-12-13, Lizenzdatei im Paket gelesen |
+
+Die Schrift wird nur für Beschriftungen auf der Karte verwendet.
+
 ## Früher verwendet, entfernt
 
 Kenney, *RTS Pack: Medieval* (CC0, https://kenney.nl/assets/medieval-rts) war in einer früheren Version enthalten

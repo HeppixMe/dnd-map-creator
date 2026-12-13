@@ -6,4 +6,4 @@ cd "$(dirname "$0")/.."
 rm -rf tools/_svg tools/_hires public/sprites; mkdir -p public/sprites
 python3 tools/make_sprites_ext.py
 node tools/rasterize_svgs.cjs tools/_svg tools/_hires
-python3 tools/pixelize.py tools/_hires public/sprites
+PIXEL_F=${PIXEL_F:-2.4} PIXEL_COLORS=${PIXEL_COLORS:-96} python3 tools/pixelize.py tools/_hires public/sprites

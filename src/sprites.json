@@ -159,7 +159,7 @@
   "label": "Dorf (Symbol)",
   "group": "Wahrzeichen und Burgen",
   "min": 0,
-  "max": 1.2
+  "max": 0.8
  },
  "ship": {
   "w": 148,
@@ -1924,5 +1924,185 @@
   "group": "Drachen und Ungeheuer",
   "min": 0,
   "max": 3
+ },
+ "deko_gras": {
+  "w": 88,
+  "h": 64,
+  "world": 30,
+  "label": "Grasbüschel",
+  "group": "Verzierungen",
+  "min": 0.5,
+  "max": 99
+ },
+ "deko_blumen": {
+  "w": 86,
+  "h": 66,
+  "world": 30,
+  "label": "Blumenwiese",
+  "group": "Verzierungen",
+  "min": 0.6,
+  "max": 99
+ },
+ "deko_farn": {
+  "w": 84,
+  "h": 66,
+  "world": 32,
+  "label": "Farn",
+  "group": "Verzierungen",
+  "min": 0.6,
+  "max": 99
+ },
+ "deko_pilze": {
+  "w": 72,
+  "h": 64,
+  "world": 26,
+  "label": "Pilze",
+  "group": "Verzierungen",
+  "min": 0.7,
+  "max": 99
+ },
+ "deko_baumstamm": {
+  "w": 86,
+  "h": 66,
+  "world": 30,
+  "label": "Baumstamm",
+  "group": "Verzierungen",
+  "min": 0.8,
+  "max": 99
+ },
+ "deko_geroell": {
+  "w": 86,
+  "h": 70,
+  "world": 30,
+  "label": "Geröll",
+  "group": "Verzierungen",
+  "min": 0.5,
+  "max": 99
+ },
+ "deko_felsbrocken": {
+  "w": 86,
+  "h": 68,
+  "world": 34,
+  "label": "Felsbrocken",
+  "group": "Verzierungen",
+  "min": 0.5,
+  "max": 99
+ },
+ "deko_riffel": {
+  "w": 88,
+  "h": 68,
+  "world": 36,
+  "label": "Sandriffel",
+  "group": "Verzierungen",
+  "min": 0.5,
+  "max": 99
+ },
+ "deko_dornbusch": {
+  "w": 84,
+  "h": 70,
+  "world": 28,
+  "label": "Dornbusch",
+  "group": "Verzierungen",
+  "min": 0.5,
+  "max": 99
+ },
+ "deko_schneewehe": {
+  "w": 90,
+  "h": 64,
+  "world": 36,
+  "label": "Schneewehe",
+  "group": "Verzierungen",
+  "min": 0.5,
+  "max": 99
+ },
+ "deko_funkeln": {
+  "w": 80,
+  "h": 68,
+  "world": 26,
+  "label": "Eiskristalle",
+  "group": "Verzierungen",
+  "min": 0.5,
+  "max": 99
+ },
+ "deko_schilf": {
+  "w": 86,
+  "h": 70,
+  "world": 30,
+  "label": "Schilf",
+  "group": "Verzierungen",
+  "min": 0.5,
+  "max": 99
+ },
+ "deko_pfuetze": {
+  "w": 84,
+  "h": 62,
+  "world": 32,
+  "label": "Pfütze",
+  "group": "Verzierungen",
+  "min": 0.6,
+  "max": 99
+ },
+ "deko_welle1": {
+  "w": 78,
+  "h": 58,
+  "world": 34,
+  "label": "Wellen klein",
+  "group": "Verzierungen",
+  "min": 0.4,
+  "max": 99
+ },
+ "deko_welle2": {
+  "w": 100,
+  "h": 62,
+  "world": 52,
+  "label": "Wellen mittel",
+  "group": "Verzierungen",
+  "min": 0.4,
+  "max": 99
+ },
+ "deko_welle3": {
+  "w": 84,
+  "h": 64,
+  "world": 36,
+  "label": "Wellenkamm",
+  "group": "Verzierungen",
+  "min": 0.4,
+  "max": 99
+ },
+ "deko_seerose": {
+  "w": 84,
+  "h": 68,
+  "world": 34,
+  "label": "Seerosen",
+  "group": "Verzierungen",
+  "min": 0.5,
+  "max": 99
+ },
+ "deko_strudel": {
+  "w": 82,
+  "h": 70,
+  "world": 34,
+  "label": "Strudel",
+  "group": "Verzierungen",
+  "min": 0.4,
+  "max": 99
+ },
+ "deko_fischschwarm": {
+  "w": 84,
+  "h": 72,
+  "world": 36,
+  "label": "Fischschwarm",
+  "group": "Verzierungen",
+  "min": 0.5,
+  "max": 99
+ },
+ "deko_eisscholle": {
+  "w": 90,
+  "h": 74,
+  "world": 38,
+  "label": "Eisscholle",
+  "group": "Verzierungen",
+  "min": 0.4,
+  "max": 99
  }
 }

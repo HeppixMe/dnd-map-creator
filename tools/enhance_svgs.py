@@ -17,5 +17,6 @@ n = 0
 for f in sorted(os.listdir(SRC)):
     if not f.endswith('.svg'): continue
     t = open(os.path.join(SRC, f)).read(); i = t.index('>') + 1
+    if f.startswith('deko_'): open(os.path.join(OUT, f), 'w').write(t); n += 1; continue      # ornaments: plain art, no drop shadow (they lie on the ground)
     open(os.path.join(OUT, f), 'w').write(t[:i] + FILTER + '<g filter="url(#hd)">' + t[i:t.rindex('</svg>')] + '</g></svg>'); n += 1
 print('enhanced', n)

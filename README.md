@@ -45,6 +45,54 @@ Oben unter "Vorlagen": *Insel Eldoria*, *Die Sieben Inseln* (Schnee-, Wüsten- u
 ### Touch
 Ein Finger bedient das gewählte Werkzeug, zwei Finger zoomen (zusammenziehen) und verschieben die Karte. Auf schmalen Bildschirmen rutscht das Panel unter die Karte.
 
+## Auf dem Raspberry Pi betreiben
+
+Der Editor ist eine statische Seite: Der Pi liefert nur Dateien aus, gerechnet wird im Browser des Geräts, das die Seite öffnet (Laptop, Tablet, Handy im selben Netz).
+
+**Variante A: nginx (empfohlen, dauerhaft)**
+```bash
+# auf dem Rechner mit Node (Pi geht auch, siehe unten)
+npm install && npm run build
+scp -r dist/* pi@raspberrypi.local:/tmp/karte/
+```
+```bash
+# auf dem Pi
+sudo apt install nginx
+sudo cp -r /tmp/karte/* /var/www/html/
+```
+Danach im Netz `http://raspberrypi.local/` öffnen.
+
+**Variante B: ohne Zusatzsoftware (Python ist auf dem Pi schon da)**
+```bash
+cd dist && python3 -m http.server 8080       # Aufruf: http://raspberrypi.local:8080/
+```
+Als Dienst, der beim Booten startet (`/etc/systemd/system/karteneditor.service`, Pfad und Benutzer anpassen):
+```ini
+[Unit]
+Description=Karteneditor
+After=network.target
+
+[Service]
+WorkingDirectory=/home/pi/karte
+ExecStart=/usr/bin/python3 -m http.server 8080
+User=pi
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+```
+```bash
+sudo systemctl enable --now karteneditor
+```
+
+**Direkt auf dem Pi bauen:** geht mit Node 18 oder neuer (`node -v` prüfen, die Version aus `apt` ist oft zu alt, dann NodeSource oder nvm nutzen). Auf einem Pi 3 oder Zero dauert `npm install` einige Minuten, besser auf dem Laptop bauen und `dist/` kopieren.
+
+Gut zu wissen:
+- Die Seite funktioniert aus jedem Unterordner und über http im Heimnetz. Ein https-Zertifikat ist nicht nötig.
+- Karten liegen im Browser des jeweiligen Geräts (IndexedDB), nicht auf dem Pi. Zum Teilen oder Sichern "Speichern" (JSON) nutzen und die Datei auf dem Pi oder per Cloud ablegen.
+- Läuft der Browser auf dem Pi selbst: Ein Pi 4 oder 5 mit 4 GB reicht. Auf kleineren Modellen sind sehr große Karten und "PNG Karte" (bis 50 Megapixel) speicherhungrig, dort besser "PNG Ansicht" nutzen.
+- Getestet ist die Auslieferung aus einem Unterordner mit einem normalen Webserver, nicht auf echter Pi-Hardware.
+
 ## Tests und CI
 
 ```bash

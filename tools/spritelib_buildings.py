@@ -74,6 +74,13 @@ def flame(cx, cy, s=1.0):
     return (f'<g transform="translate({cx} {cy}) scale({s})"><path d="M0 -10 C6 -4 8 2 4 8 C0 10 -6 8 -6 2 C-6 -2 -2 -4 0 -10 Z" fill="#f08a3a" stroke="{INK}" stroke-width="1.3"/>'
             f'<path d="M0 -3 C3 0 4 4 1 7 C-2 7 -3 3 0 -3 Z" fill="#ffe27a"/></g>')
 
+def _rtex(cols):
+    if cols[0] == THATCH: return 'thatch'
+    if cols[0] in (ROOFS['wood'][0],): return 'planks'
+    if cols[0] in (ROOFS['turf'][0], ROOFS['leaf'][0]): return None
+    return 'tiles'
+def _wtex(k): return {'stone': 'stone', 'dstone': 'stone', 'brick': 'brick', 'wood': 'planks', 'log': 'planks', 'dark': 'stone', 'white': None}.get(k)
+
 def roof_shape(kind, xl, xr, ye, rh, cols, snow=False):
     c, cd, cl = cols; xm = (xl + xr) / 2; w = xr - xl
     if kind == 'gable':
@@ -82,7 +89,7 @@ def roof_shape(kind, xl, xr, ye, rh, cols, snow=False):
         for k in range(1, 4):
             t = k / 4.4; lx = xl + w * .5 * (1 - (1 - t) * 1.0) * 0 + (xm - xl) * t * .92; sh += line(f'M{lx+3} {ye-rh*t} C{xm-w*.1} {ye-rh*t+3} {xm+w*.1} {ye-rh*t+3} {xr-(lx-xl)-3} {ye-rh*t}', cd, 1.2, .5)
         sh += line(f'M{xl+w*.12} {ye-rh*.2} C{xl+w*.2} {ye-rh*.5} {xm-w*.2} {ye-rh*.8} {xm-3} {ye-rh+4}', cl, 2.6, .8)
-        out = shape(d, c, sh, 3)
+        out = shape(d, c, sh, 3, tex=_rtex(cols))
         if snow: out += shape(f'M{xl+w*.1} {ye-rh*.38} C{xm-w*.2} {ye-rh*.9} {xm-6} {ye-rh+2} {xm} {ye-rh} C{xm+6} {ye-rh+2} {xr-w*.2} {ye-rh*.9} {xr-w*.1} {ye-rh*.38} C{xr-w*.2} {ye-rh*.3} {xm+w*.1} {ye-rh*.6} {xm} {ye-rh*.5} C{xm-w*.1} {ye-rh*.6} {xl+w*.2} {ye-rh*.3} {xl+w*.1} {ye-rh*.38} Z', SNOW, '', 1.8)
         return out
     if kind == 'hip':
@@ -90,19 +97,19 @@ def roof_shape(kind, xl, xr, ye, rh, cols, snow=False):
         d = f'M{xl} {ye} C{xl+w*.1} {ye-rh*.5} {xm-rw-w*.06} {ye-rh*.9} {xm-rw} {ye-rh} L{xm+rw} {ye-rh} C{xm+rw+w*.06} {ye-rh*.9} {xr-w*.1} {ye-rh*.5} {xr} {ye} C{xm+w*.2} {ye+3} {xm-w*.2} {ye+3} {xl} {ye} Z'
         sh = fillp(f'M{xm+rw} {ye-rh} C{xm+rw+w*.06} {ye-rh*.9} {xr-w*.1} {ye-rh*.5} {xr+3} {ye} L{xm+rw*.4} {ye+3} Z', cd, .55) + line(f'M{xl+w*.1} {ye-rh*.2} C{xl+w*.2} {ye-rh*.55} {xm-rw-4} {ye-rh*.85} {xm-rw+3} {ye-rh+4}', cl, 2.6, .8)
         for k in range(1, 4): sh += line(f'M{xl+w*.06+k*w*.03} {ye-rh*k/4.2} C{xm-w*.1} {ye-rh*k/4.2+3} {xm+w*.1} {ye-rh*k/4.2+3} {xr-w*.06-k*w*.03} {ye-rh*k/4.2}', cd, 1.2, .5)
-        return shape(d, c, sh, 3)
+        return shape(d, c, sh, 3, tex=_rtex(cols))
     if kind == 'cone':
         d = f'M{xl} {ye} C{xl+w*.1} {ye-rh*.4} {xm-w*.05} {ye-rh*.8} {xm} {ye-rh} C{xm+w*.05} {ye-rh*.8} {xr-w*.1} {ye-rh*.4} {xr} {ye} C{xm+w*.2} {ye+4} {xm-w*.2} {ye+4} {xl} {ye} Z'
         sh = fillp(f'M{xm} {ye-rh} C{xm+w*.05} {ye-rh*.8} {xr-w*.1} {ye-rh*.4} {xr+3} {ye} L{xm} {ye+4} Z', cd, .6) + line(f'M{xm-w*.2} {ye-rh*.15} C{xm-w*.15} {ye-rh*.4} {xm-w*.06} {ye-rh*.65} {xm-2} {ye-rh*.9}', cl, 2.4, .8)
         for k in (.3, .55, .78): sh += line(f'M{xm-w*(.5-k*.5)*.95} {ye-rh*k} C{xm-w*.1} {ye-rh*k+3} {xm+w*.1} {ye-rh*k+3} {xm+w*(.5-k*.5)*.95} {ye-rh*k}', cd, 1.1, .45)
-        return shape(d, c, sh, 3)
+        return shape(d, c, sh, 3, tex=_rtex(cols))
     if kind == 'dome':
         r = w / 2
         d = (f'M{xl} {ye} C{xl-r*.25} {ye-rh*.4} {xm-r*.5} {ye-rh*.62} {xm-r*.12} {ye-rh*.8} C{xm-r*.05} {ye-rh*.88} {xm-r*.03} {ye-rh*.94} {xm} {ye-rh} '
              f'C{xm+r*.03} {ye-rh*.94} {xm+r*.05} {ye-rh*.88} {xm+r*.12} {ye-rh*.8} C{xm+r*.5} {ye-rh*.62} {xr+r*.25} {ye-rh*.4} {xr} {ye} C{xm+r*.4} {ye+4} {xm-r*.4} {ye+4} {xl} {ye} Z')
         sh = fillp(f'M{xm} {ye-rh} C{xm+r*.3} {ye-rh*.7} {xr+r*.25} {ye-rh*.4} {xr+3} {ye} L{xm} {ye+4} Z', cd, .55) + line(f'M{xm-r*.5} {ye-rh*.3} C{xm-r*.45} {ye-rh*.5} {xm-r*.3} {ye-rh*.62} {xm-r*.12} {ye-rh*.74}', cl, 2.6, .85)
         sh += line(f'M{xm} {ye-rh*.9} L{xm} {ye}', cd, 1.1, .45) + line(f'M{xm-r*.5} {ye-rh*.5} C{xm-r*.4} {ye-rh*.2} {xm-r*.3} {ye-rh*.1} {xm-r*.2} {ye}', cd, 1.1, .4) + line(f'M{xm+r*.5} {ye-rh*.5} C{xm+r*.4} {ye-rh*.2} {xm+r*.3} {ye-rh*.1} {xm+r*.2} {ye}', cd, 1.1, .4)
-        return shape(d, c, sh, 3) + line(f'M{xm} {ye-rh} L{xm} {ye-rh-9}', INK, 2) + f'<circle cx="{xm}" cy="{ye-rh-10}" r="2.4" fill="#f6d24a" stroke="{INK}" stroke-width="1.2"/>'
+        return shape(d, c, sh, 3, tex=_rtex(cols)) + line(f'M{xm} {ye-rh} L{xm} {ye-rh-9}', INK, 2) + f'<circle cx="{xm}" cy="{ye-rh-10}" r="2.4" fill="#f6d24a" stroke="{INK}" stroke-width="1.2"/>'
     if kind == 'flat':
         d = f'M{xl} {ye} L{xl} {ye-rh} L{xl+w*.12} {ye-rh} L{xl+w*.12} {ye-rh-3} L{xl+w*.26} {ye-rh-3} L{xl+w*.26} {ye-rh} L{xr-w*.26} {ye-rh} L{xr-w*.26} {ye-rh-3} L{xr-w*.12} {ye-rh-3} L{xr-w*.12} {ye-rh} L{xr} {ye-rh} L{xr} {ye} C{xm+w*.2} {ye+2} {xm-w*.2} {ye+2} {xl} {ye} Z'
         return shape(d, c, fillp(f'M{xm+w*.2} {ye-rh-3} L{xr+2} {ye-rh-3} L{xr+2} {ye+2} L{xm+w*.2} {ye+2} Z', cd, .4) + line(f'M{xl+2} {ye-rh*.4} L{xr-2} {ye-rh*.4}', cd, 1.2, .5), 2.8)
@@ -139,7 +146,7 @@ def building(W=60, sh=30, stories=1, wall='plaster', roof='gable', rcol='red', r
         wk = wall if (i == 0 or not upper_wall) else upper_wall
         deco = wall_deco(wk, xa, ya, xb, yz) + fillp(f'M{xa+(xb-xa)*.7} {ya} L{xb+2} {ya} L{xb+2} {yz+3} L{xa+(xb-xa)*.7} {yz+3} Z', '#000', .14)
         d = f'M{xa} {ya} L{xb} {ya} L{xb} {yz} C{xa+(xb-xa)*.7} {yz+3} {xa+(xb-xa)*.3} {yz+3} {xa} {yz} Z'
-        ws.append((i, xa, xb, ya, yz, shape(d, WALL[wk], deco, 2.8)))
+        ws.append((i, xa, xb, ya, yz, shape(d, WALL[wk], deco, 2.8, tex=_wtex(wk))))
     for i, xa, xb, ya, yz, s in ws: body += s
     # base course
     if base: body += fillp(f'M{ox-1} {yb-6} L{ox+W+1} {yb-6} L{ox+W+1} {yb+1} L{ox-1} {yb+1} Z', base, .9)

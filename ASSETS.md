@@ -5,8 +5,8 @@ CC0 bevorzugt, CC-BY mit Namensnennung. Kein NC, kein ND, nichts ohne klare Lize
 
 ## Im Repository
 
-**Es steckt kein Fremd-Asset im Repository.** Alle 214 Sprites in `public/sprites/*.svg` sind eigene Arbeit:
-Vektorgrafiken im selben Tuschezeichnungs-/Aquarell-Stil, erzeugt von `tools/make_sprites.py` (32 Grundsprites), `tools/spritelib_buildings.py` (parametrische Häuser) und `tools/make_sprites_ext.py` (restliche 182: 50 Wohnhäuser in fünf Kulturen, 35 Läden, Hütten, Wahrzeichen wie Erzmagierturm, Burgen, Zwergenfestung, Weltenbaum, Tannen und Waldflächen, Berge, Hügel, Drachen, Schiffe, Wüsten- und Eisobjekte). Neu erzeugen: `python3 tools/make_sprites_ext.py`.
+**Es steckt kein Fremd-Asset im Repository.** Alle 214 Sprites in `public/sprites/*.png` sind eigene Arbeit (Pixel-Art):
+Die Vorlagen sind Vektorzeichnungen im selben Stil, erzeugt von `tools/make_sprites.py` (32 Grundsprites), `tools/spritelib_buildings.py` (parametrische Häuser) und `tools/make_sprites_ext.py` (restliche 182: 50 Wohnhäuser in fünf Kulturen, 35 Läden, Hütten, Wahrzeichen wie Erzmagierturm, Burgen, Zwergenfestung, Weltenbaum, Tannen und Waldflächen, Berge, Hügel, Drachen, Schiffe, Wüsten- und Eisobjekte). Daraus macht `tools/pixelize.py` Pixel-Art (Verkleinern, harte Kanten, eine gemeinsame 64-Farben-Palette, dunkle Umrisse). Alles neu bauen: `tools/build_sprites.sh` (Python mit Pillow, Node mit playwright). Die Optik orientiert sich nur allgemein am Pixel-Art-Genre; es wurde kein fremdes Sprite-Paket verwendet oder nachgezeichnet.
 
 | Werk | Autor | Lizenz | Stand |
 |---|---|---|---|

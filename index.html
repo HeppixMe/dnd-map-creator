@@ -9,6 +9,9 @@
   canvas{display:block;width:100vw;height:100vh;touch-action:none}
   #bar{position:fixed;top:8px;left:8px;display:flex;flex-wrap:wrap;gap:4px;background:#2b2118e6;padding:6px;border-radius:8px;max-width:calc(100vw - 32px)}
   #bar button,#bar select{background:#f1e4c3;border:1px solid #6b5636;border-radius:5px;padding:5px 9px;cursor:pointer;font:inherit}
+  #bar button:disabled{opacity:.4;cursor:default}
+  #bar .grp{display:flex;gap:4px;align-items:center;padding-right:8px;margin-right:4px;border-right:1px solid #6b5636}
+  #bar .grp:last-child{border-right:0}
   #bar button.on{background:#d9a441;font-weight:600}
   #bar .sep{width:1px;background:#6b5636;margin:0 4px}
   #hud{position:fixed;bottom:8px;left:8px;background:#2b2118e6;color:#f1e4c3;padding:5px 10px;border-radius:8px}

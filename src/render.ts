@@ -3,8 +3,28 @@ import { LINE_DEF, centroid, isArea, smoothClosed, type Pt } from './lines';
 import { bitmap, spriteById, worldSize } from './sprites';
 import { CELL, SEA_RGB } from './terrain';
 import type { Layers } from './types';
-import { look } from './look';
 import { drawDecor, DECOR_MIN_ZOOM } from './decor';
+
+/** Tileable open-water texture (world-space, 512 units per tile): soft swells plus fine wave strokes. */
+let seaPat: CanvasPattern | null = null;
+function seaPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
+  if (seaPat) return seaPat;
+  const N = 1024, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d')!;
+  let seed = 90210; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  const wrap = (fn: (ox: number, oy: number) => void) => { for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) fn(ox, oy); };
+  for (let i = 0; i < 70; i++) {                     // soft light/dark swells
+    const x = rnd() * N, y = rnd() * N, r = 50 + rnd() * 120, dark = rnd() < 0.5;
+    wrap((ox, oy) => { const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r); const a = 0.05 + rnd() * 0.0; gr.addColorStop(0, dark ? `rgba(20,70,120,${a})` : `rgba(190,235,250,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x + ox - r, y + oy - r, r * 2, r * 2); });
+  }
+  g.lineCap = 'round';
+  for (let i = 0; i < 260; i++) {                    // fine wave strokes
+    const x = rnd() * N, y = rnd() * N, w = 14 + rnd() * 26, hi = rnd() < 0.7;
+    g.strokeStyle = hi ? 'rgba(235,250,255,0.20)' : 'rgba(30,80,130,0.16)'; g.lineWidth = hi ? 1.4 : 1.8;
+    wrap((ox, oy) => { g.beginPath(); g.moveTo(x + ox - w / 2, y + oy); g.quadraticCurveTo(x + ox - w / 4, y + oy - 4, x + ox, y + oy); g.quadraticCurveTo(x + ox + w / 4, y + oy + 4, x + ox + w / 2, y + oy); g.stroke(); });
+  }
+  seaPat = ctx.createPattern(c, 'repeat'); seaPat?.setTransform(new DOMMatrix().scale(0.5, 0.5));
+  return seaPat;
+}
 
 export type SelObj = { type: 'sprite'; obj: Sprite } | { type: 'line'; obj: Line } | { type: 'label'; obj: Label };
 export type Sel = SelObj | null;
@@ -36,7 +56,7 @@ export const LINE_STYLE = LINE_DEF;
 /** Drawing order: areas underneath, then water, roads, borders. */
 const LINE_ORDER = ['field', 'park', 'hill', 'district', 'plaza', 'river', 'stream', 'canal', 'path', 'dirt', 'road', 'cobble', 'avenue', 'alley', 'border', 'fence', 'hedge', 'palisade', 'wall'];
 
-export const labelFont = (l: Label) => (look.pixel ? `700 ${l.size}px "Pixelify Sans", Palatino, Georgia, serif` : `600 ${l.size}px Palatino, "Palatino Linotype", Georgia, serif`);
+export const labelFont = (l: Label) => `600 ${l.size}px Palatino, "Palatino Linotype", Georgia, serif`;
 
 export function tracePath(ctx: CanvasRenderingContext2D, p: [number, number][], closed = false) {
   const n = p.length;
@@ -203,7 +223,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, f: Frame, z: number, v:
   }
   // title ribbon
   if (f.title) {
-    const fs = m * 1.5; ctx.font = look.pixel ? `700 ${fs}px "Pixelify Sans", Palatino, Georgia, serif` : `700 ${fs}px Palatino, "Palatino Linotype", Georgia, serif`; (ctx as any).letterSpacing = `${fs * 0.12}px`;
+    const fs = m * 1.5; ctx.font = `700 ${fs}px Palatino, "Palatino Linotype", Georgia, serif`; (ctx as any).letterSpacing = `${fs * 0.12}px`;
     const tw = ctx.measureText(f.title).width + fs * 1.6, cx = f.x0 + w / 2, cy = f.y0 - m * 0.5;
     ctx.beginPath(); ctx.moveTo(cx - tw / 2 - fs * 0.9, cy - fs * 0.7); ctx.lineTo(cx - tw / 2, cy - fs * 0.7); ctx.quadraticCurveTo(cx, cy - fs * 1.0, cx + tw / 2, cy - fs * 0.7); ctx.lineTo(cx + tw / 2 + fs * 0.9, cy - fs * 0.7);
     ctx.lineTo(cx + tw / 2 + fs * 0.5, cy + fs * 0.05); ctx.lineTo(cx + tw / 2 + fs * 0.9, cy + fs * 0.8); ctx.lineTo(cx + tw / 2, cy + fs * 0.8); ctx.quadraticCurveTo(cx, cy + fs * 0.5, cx - tw / 2, cy + fs * 0.8); ctx.lineTo(cx - tw / 2 - fs * 0.9, cy + fs * 0.8);
@@ -263,18 +283,6 @@ const local = (b: Box, lx: number, ly: number): [number, number] => [b.x + lx * 
 /** World positions of the rotate handle (above the box) and the scale handle (bottom-right corner). */
 export function handlePositions(b: Box, z: number) { return { rotate: local(b, 0, -(b.hh + 26 / z)), scale: local(b, b.hw, b.hh), top: local(b, 0, -b.hh) }; }
 
-const bufs = new Map<string, HTMLCanvasElement>();
-/** Pixel look: runs `fn` against a small canvas (1 pixel = pxs device pixels) and draws it back scaled up with hard edges. k = scale of that canvas. */
-function viaBuffer(ctx: CanvasRenderingContext2D, key: string, W: number, H: number, dpr: number, cam: Cam, z: number, pxs: number, fn: (b: CanvasRenderingContext2D, k: number) => void) {
-  const bw = Math.ceil(W * dpr / pxs) + 2, bh = Math.ceil(H * dpr / pxs) + 2;
-  let c = bufs.get(key); if (!c) { c = document.createElement('canvas'); bufs.set(key, c); }
-  if (c.width !== bw || c.height !== bh) { c.width = bw; c.height = bh; }
-  const b = c.getContext('2d')!, k = z * dpr / pxs;
-  b.setTransform(1, 0, 0, 1, 0, 0); b.clearRect(0, 0, bw, bh); b.setLineDash([]);
-  b.setTransform(k, 0, 0, k, (W / 2 - cam.x * z) * dpr / pxs, (H / 2 - cam.y * z) * dpr / pxs);
-  fn(b, k);
-  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false; ctx.drawImage(c, 0, 0, bw * pxs, bh * pxs); ctx.restore();
-}
 function drawLines(ctx: CanvasRenderingContext2D, doc: Doc, z: number, showAll: boolean, zv = z) {   // z = drawing scale, zv = real zoom (they differ in the pixel look)
   const byType = new Map<string, Line[]>(), alpha = (t: string) => showAll ? 1 : fadeAlpha(LINE_DEF[t].minZoom, 99, zv);
   for (const l of doc.lines) { if (!LINE_DEF[l.type] || alpha(l.type) < 0.02) continue; (byType.get(l.type) ?? byType.set(l.type, []).get(l.type)!).push(l); }
@@ -291,15 +299,14 @@ export function render(ctx: CanvasRenderingContext2D, doc: Doc, cam: Cam, W: num
   ctx.fillStyle = `rgb(${SEA_RGB[0]},${SEA_RGB[1]},${SEA_RGB[2]})`; ctx.fillRect(0, 0, W * dpr, H * dpr);
   ctx.setTransform(z * dpr, 0, 0, z * dpr, (W / 2 - cam.x * z) * dpr, (H / 2 - cam.y * z) * dpr);
   const x0 = cam.x - W / 2 / z, y0 = cam.y - H / 2 / z, x1 = cam.x + W / 2 / z, y1 = cam.y + H / 2 / z;
+  if (layers.terrain) { const sp = seaPattern(ctx), sa = Math.min(1, Math.max(0, (z - 0.12) / 0.3)); if (sp && sa > 0.01) { ctx.globalAlpha = sa; ctx.fillStyle = sp; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); ctx.globalAlpha = 1; } }
   let pending = false;
-  if (layers.terrain) pending = doc.terrain.draw(ctx, { x0, y0, x1, y1 }, z * dpr * CELL, ov ? 10 : Infinity, look.pixel);
+  if (layers.terrain) pending = doc.terrain.draw(ctx, { x0, y0, x1, y1 }, z * dpr * CELL, ov ? 10 : Infinity);
 
   if (layers.terrain && layers.decor) drawDecor(ctx, doc.terrain, { x0, y0, x1, y1 }, z, dpr, fa(DECOR_MIN_ZOOM, 99));
 
   if (layers.lines) {
-    const pxs = look.pixel ? look.artPx * z * dpr : 0;               // device pixels per art pixel
-    if (pxs > 1.6) viaBuffer(ctx, 'lines', W, H, dpr, cam, z, pxs, (b, k) => drawLines(b, doc, k, showAll, z));   // pixel look: draw small, blow up without smoothing
-    else drawLines(ctx, doc, z, showAll, z);
+    drawLines(ctx, doc, z, showAll);
   }
 
   const vis = !layers.sprites ? [] : doc.sprites.filter(s => {
@@ -307,7 +314,6 @@ export function render(ctx: CanvasRenderingContext2D, doc: Doc, cam: Cam, W: num
     const m = Math.max(k.w, k.h) * k.k * s.scale;
     return s.x > x0 - m && s.x < x1 + m && s.y > y0 - m && s.y < y1 + m;
   }).sort((a, b) => a.y - b.y);
-  ctx.imageSmoothingEnabled = !look.pixel;
   for (const s of vis) {
     const k = spriteById(s.kind), { w, h } = worldSize(k, s.scale);
     if (!k.img.complete || !k.img.naturalWidth) continue;
@@ -318,15 +324,14 @@ export function render(ctx: CanvasRenderingContext2D, doc: Doc, cam: Cam, W: num
   if (doc.frame && layers.terrain) drawFrame(ctx, doc.frame, z, { x0, y0, x1, y1 });
   if (layers.labels) {
     const drawAll = (c: CanvasRenderingContext2D) => { for (const l of doc.labels) { const a = fa(l.minZoom, l.maxZoom); if (a < 0.02) continue; const off = labelOffsets?.get(l); c.globalAlpha = a; drawLabel(c, off ? { ...l, x: l.x + off[0], y: l.y + off[1] } : l); c.globalAlpha = 1; } };
-    const lpx = look.pixel ? look.artPx * 1.6 * z * dpr : 0;           // text pixels are a bit bigger than sprite pixels so the letters stay readable
-    if (lpx > 1.6) viaBuffer(ctx, 'labels', W, H, dpr, cam, z, lpx, b => drawAll(b)); else drawAll(ctx);
+    drawAll(ctx);
   }
   if (!ov) return pending;
 
   // ---- editor overlays ----
   if (ov.ghost) {
     const k = spriteById(ov.ghost.kind), { w, h } = worldSize(k, 1);
-    if (k.img.complete && k.img.naturalWidth) { ctx.globalAlpha = 0.55; ctx.imageSmoothingEnabled = !look.pixel; ctx.drawImage(k.img, ov.ghost.x - w / 2, ov.ghost.y - h / 2, w, h); ctx.globalAlpha = 1; }
+    if (k.img.complete && k.img.naturalWidth) { ctx.globalAlpha = 0.55; ctx.drawImage(k.img, ov.ghost.x - w / 2, ov.ghost.y - h / 2, w, h); ctx.globalAlpha = 1; }
   }
   const outline = (sel: Sel, color: string, width: number, dashed: boolean) => {
     if (!sel) return; ctx.lineWidth = width / z; ctx.strokeStyle = color; ctx.setLineDash(dashed ? [6 / z, 4 / z] : []);

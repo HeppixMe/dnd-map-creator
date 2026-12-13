@@ -6,7 +6,6 @@ import type { SelObj } from './render';
 import { GROUP_ORDER, SPRITES, spriteById } from './sprites';
 import { TERRAIN_NAMES, TERRAIN_SWATCH } from './terrain';
 import { TEMPLATES } from './templates';
-import { look, setLook } from './look';
 import { LABEL_LEVELS, type LabelLevel, type Tool, type UIState } from './types';
 
 export interface UIApi {
@@ -83,8 +82,6 @@ export function createUI(api: UIApi) {
   const top = $('top');
   const undoB = act('undo', '↶', 'Rückgängig', api.undo, 'Strg+Z'), redoB = act('redo', '↷', 'Wiederholen', api.redo, 'Strg+Y');
   const zoomLabel = h('span', { id: 'zoomlabel' });
-  const lookBtns = ([['vector', 'Vektor', 'Hochdetaillierter Vektor-Look (Standard)'], ['pixel', 'Pixel', 'Pixel-Art-Look']] as const).map(([m, t, tip]) =>
-    h('button', { 'data-look': m, 'data-tip': tip, onclick: () => setLook(m) }, t));
   const levelBtns = (['kontinent', 'region', 'stadt'] as const).map(k =>
     h('button', { 'data-level-zoom': k, 'data-tip': 'Zoom auf ' + k[0].toUpperCase() + k.slice(1), onclick: (e: Event) => { api.zoomTo({ kontinent: 0.06, region: 0.4, stadt: 2.5 }[k]); (e.currentTarget as HTMLElement).blur(); } }, k[0].toUpperCase() + k.slice(1)));
   top.append(
@@ -93,7 +90,6 @@ export function createUI(api: UIApi) {
     h('div', { class: 'grp' }, act('export-whole', '⬇ PNG Karte', 'Ganze Karte als PNG, alle Objekte sichtbar', () => api.exportPng(true)), act('export-view', '⬇ PNG Ansicht', 'Aktuellen Ausschnitt als PNG', () => api.exportPng(false))),
     h('div', { class: 'grp' }, undoB, redoB),
     h('div', { class: 'spacer' }),
-    h('div', { class: 'grp seg', 'data-tip': 'Darstellung der Karte: Vektor (detailreich, glatt) oder Pixel-Art' }, ...lookBtns),
     h('div', { class: 'grp seg' }, ...levelBtns),
     h('div', { class: 'grp' }, act('zoom-out', '−', 'Auszoomen', () => api.zoomBy(1 / 1.5)), zoomLabel, act('zoom-in', '+', 'Einzoomen', () => api.zoomBy(1.5)), act('fit', '⤢', 'Ganze Karte zeigen', api.fit, '0')),
     h('div', { class: 'grp' }, act('help', '?', 'Hilfe und Tastenkürzel', openHelp)),
@@ -330,7 +326,7 @@ export function createUI(api: UIApi) {
   const hint = $('hint'), coords = $('coords');
   function levelOf(z: number) { return z < 0.15 ? 'kontinent' : z < 1 ? 'region' : 'stadt'; }
   function sync() {
-    const s = ui.sel, next = `${look.mode}|${ui.tool}|${ui.scatter}|${s ? s.type + objKey(s.obj) + (s.obj.group ?? '') : ''}|${ui.multi.map(o => objKey(o.obj)).join(',')}`;
+    const s = ui.sel, next = `${ui.tool}|${ui.scatter}|${s ? s.type + objKey(s.obj) + (s.obj.group ?? '') : ''}|${ui.multi.map(o => objKey(o.obj)).join(',')}`;
     if (next !== sig) { sig = next; buildProps(); }
     for (const b of binders) b();
     undoB.disabled = !api.canUndo(); redoB.disabled = !api.canRedo();
@@ -340,7 +336,6 @@ export function createUI(api: UIApi) {
     toolBtns.forEach(b => b.classList.toggle('on', b.dataset.tool === ui.tool));
     const z = api.zoom(), lv = levelOf(z);
     levelBtns.forEach(b => b.classList.toggle('on', b.dataset.levelZoom === lv));
-    lookBtns.forEach(b => b.classList.toggle('on', b.dataset.look === look.mode));
     zoomLabel.textContent = Math.round(z * 100) + ' %';
     const t = TOOLS.find(x => x.tool === ui.tool)!;
     const msg = ui.draft ? TOOLS[4].hint : ui.tool === 'sprite' && ui.scatter ? 'Ziehen: Sprites streuen · X: Modus wechseln' : t.hint;

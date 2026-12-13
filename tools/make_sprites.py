@@ -14,6 +14,22 @@ def mix(c1, c2, t):
     a, b = _hex(c1), _hex(c2); return '#%02x%02x%02x' % tuple(round(a[i] + (b[i] - a[i]) * t) for i in range(3))
 def _ishex(c): return isinstance(c, str) and c.startswith('#') and len(c.lstrip('#')) in (3, 6)
 
+import re as _re, colorsys as _cs
+def _auto_tex(d, fill):
+    """Picks a surface texture from the fill colour (green -> leaves/grass, brown -> bark, sand, snow, grey -> rock ...) for shapes big enough to show it."""
+    if not _ishex(fill): return None
+    nums = [float(v) for v in _re.findall(r'-?\d+\.?\d*', d)]
+    if len(nums) < 8: return None
+    xs, ys = nums[0::2], nums[1::2]
+    if (max(xs) - min(xs)) * (max(ys) - min(ys)) < 650: return None
+    h = fill.lstrip('#'); h = ''.join(c * 2 for c in h) if len(h) == 3 else h
+    r, g, b = (int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)); hh, l, ss = _cs.rgb_to_hls(r, g, b); hh *= 360
+    if ss < .13: return ('snow' if b >= r else 'plaster') if l > .8 else ('rock' if l > .32 else None)
+    if 65 <= hh <= 175 and ss > .18: return 'grass' if l > .55 else 'leaf'
+    if 18 <= hh <= 48 and l > .62 and ss > .3: return 'sand'
+    if 12 <= hh <= 48 and l <= .62 and ss > .2: return 'bark'
+    return None
+
 def shape(d, fill, shade='', sw=3, extra_stroke='', tex=None, vol=1.0):
     """Volumetric shape: gradient fill (light top-left, cool shadow bottom-right), optional texture pattern, the caller's shading layer,
     soft ambient occlusion and a rim highlight clipped to the shape, then the ink outline."""
@@ -25,6 +41,7 @@ def shape(d, fill, shade='', sw=3, extra_stroke='', tex=None, vol=1.0):
         defs = (f'<linearGradient id="g{i}" x1=".1" y1="0" x2=".9" y2="1"><stop offset="0" stop-color="{lt}"/><stop offset=".42" stop-color="{fill}"/>'
                 f'<stop offset="1" stop-color="{dk}"/></linearGradient>')
         body = f'<path d="{d}" fill="url(#g{i})"/>'; base = fill
+    if tex is None: tex = _auto_tex(d, fill)
     t = f'<path d="{d}" fill="url(#{TEX[tex]})" opacity=".55"/>' if tex in TEX else ''
     ao = mix(base, '#1e1236', .62) if _ishex(base) else '#2a1d3a'
     defs += (f'<clipPath id="c{i}"><path d="{d}"/></clipPath><filter id="b{i}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="{1.6 + sw * .5:.1f}"/></filter>')
@@ -35,7 +52,7 @@ def shape(d, fill, shade='', sw=3, extra_stroke='', tex=None, vol=1.0):
             f'<path d="{d}" fill="none" stroke="{INK}" stroke-width="{sw}" {extra_stroke}/>')
 
 # texture patterns (userSpaceOnUse so they scale with the sprite); referenced by shape(..., tex=name)
-TEX = {'tiles': 'tx_tiles', 'brick': 'tx_brick', 'planks': 'tx_planks', 'stone': 'tx_stone', 'thatch': 'tx_thatch', 'scales': 'tx_scales', 'rock': 'tx_rock'}
+TEX = {'tiles': 'tx_tiles', 'brick': 'tx_brick', 'planks': 'tx_planks', 'stone': 'tx_stone', 'thatch': 'tx_thatch', 'scales': 'tx_scales', 'rock': 'tx_rock', 'leaf': 'tx_leaf', 'grass': 'tx_grass', 'bark': 'tx_bark', 'sand': 'tx_sand', 'snow': 'tx_snow', 'plaster': 'tx_plaster', 'wood': 'tx_wood'}
 TEX_DEFS = (
   '<pattern id="tx_tiles" width="12" height="9" patternUnits="userSpaceOnUse"><path d="M0 8.5 Q3 3 6 8.5 Q9 3 12 8.5 M-6 4 Q-3 -1.5 0 4 Q3 -1.5 6 4 Q9 -1.5 12 4 Q15 -1.5 18 4" fill="none" stroke="#2a1630" stroke-width="1" opacity=".55"/><path d="M1 3 L5 3 M7 7.5 L11 7.5" stroke="#fff" stroke-width=".8" opacity=".35"/></pattern>'
   '<pattern id="tx_brick" width="14" height="8" patternUnits="userSpaceOnUse"><path d="M0 0.5 H14 M0 4.5 H14 M3 0.5 V4.5 M10 4.5 V8.5" fill="none" stroke="#2a1630" stroke-width=".9" opacity=".5"/></pattern>'
@@ -43,6 +60,13 @@ TEX_DEFS = (
   '<pattern id="tx_stone" width="22" height="12" patternUnits="userSpaceOnUse"><path d="M0 .5 H22 M0 6.5 H22 M5 .5 V6.5 M16 6.5 V12.5" fill="none" stroke="#2a1630" stroke-width=".9" opacity=".48"/><path d="M8 3 H12 M2 9 H6 M18 9 H21" stroke="#fff" stroke-width=".8" opacity=".3"/></pattern>'
   '<pattern id="tx_thatch" width="7" height="14" patternUnits="userSpaceOnUse"><path d="M1 0 L2 14 M3.5 0 L3 14 M6 0 L5 14" fill="none" stroke="#3a2a10" stroke-width=".9" opacity=".5"/><path d="M0 9 H7" stroke="#fff" stroke-width=".6" opacity=".25"/></pattern>'
   '<pattern id="tx_scales" width="10" height="8" patternUnits="userSpaceOnUse"><path d="M0 8 Q5 -1 10 8 M-5 4 Q0 -5 5 4 Q10 -5 15 4" fill="none" stroke="#1a0c20" stroke-width=".9" opacity=".4"/></pattern>'
+  '<pattern id="tx_leaf" width="14" height="11" patternUnits="userSpaceOnUse"><path d="M1 8 Q4 2 7 8 M8 3 Q11 -3 14 3 M-6 3 Q-3 -3 0 3 M8 14 Q11 8 14 14 M-6 14 Q-3 8 0 14" fill="none" stroke="#12280e" stroke-width="1" opacity=".34"/><path d="M3 6 Q5 3 6.5 5 M10 1 Q12 -1 13 1" fill="none" stroke="#e6f4b4" stroke-width=".9" opacity=".42"/><circle cx="9.5" cy="8" r=".7" fill="#12280e" opacity=".3"/></pattern>'
+  '<pattern id="tx_grass" width="12" height="10" patternUnits="userSpaceOnUse"><path d="M2 9 L1.4 4 M2 9 L3.4 3.4 M6 9 L6 4 M6 9 L7.6 4.4 M10 9 L9.4 5 M10 9 L11.4 4" fill="none" stroke="#2e5a1c" stroke-width=".9" opacity=".34"/><path d="M4 7 L4.6 3.6 M8.4 8 L8 5" fill="none" stroke="#e8f6b8" stroke-width=".8" opacity=".5"/></pattern>'
+  '<pattern id="tx_bark" width="9" height="16" patternUnits="userSpaceOnUse"><path d="M1.5 0 Q0 5 1.5 9 Q3 13 1.5 16 M5 0 Q6.4 5 5 9 Q3.8 13 5.4 16 M8 0 Q7 6 8.2 11" fill="none" stroke="#1e1208" stroke-width="1" opacity=".42"/><path d="M3.2 3 Q3.8 5 3.2 7 M6.8 10 Q7.4 12 6.8 14" fill="none" stroke="#f0d8a8" stroke-width=".8" opacity=".4"/></pattern>'
+  '<pattern id="tx_sand" width="13" height="9" patternUnits="userSpaceOnUse"><path d="M0 6 Q3 3.6 6 6 Q9 8.4 12 6" fill="none" stroke="#6a4a18" stroke-width=".8" opacity=".3"/><circle cx="3" cy="2" r=".6" fill="#6a4a18" opacity=".4"/><circle cx="9" cy="3.4" r=".5" fill="#fff6d0" opacity=".6"/><circle cx="11.4" cy="7.6" r=".6" fill="#6a4a18" opacity=".35"/><circle cx="5.4" cy="8" r=".5" fill="#fff6d0" opacity=".6"/></pattern>'
+  '<pattern id="tx_snow" width="16" height="12" patternUnits="userSpaceOnUse"><path d="M1 9 Q4 6.6 7 9 M9 4 Q12 1.6 15 4" fill="none" stroke="#7fa4c4" stroke-width=".9" opacity=".34"/><circle cx="11" cy="9" r=".7" fill="#7fa4c4" opacity=".3"/><circle cx="4" cy="3" r=".6" fill="#fff" opacity=".9"/></pattern>'
+  '<pattern id="tx_plaster" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="2" cy="3" r=".7" fill="#4a3a28" opacity=".22"/><circle cx="8" cy="2" r=".5" fill="#4a3a28" opacity=".2"/><circle cx="6" cy="8" r=".8" fill="#4a3a28" opacity=".2"/><circle cx="10.4" cy="10" r=".5" fill="#4a3a28" opacity=".22"/><circle cx="4" cy="11" r=".4" fill="#fff" opacity=".6"/><circle cx="9" cy="6" r=".4" fill="#fff" opacity=".6"/></pattern>'
+  '<pattern id="tx_wood" width="22" height="9" patternUnits="userSpaceOnUse"><path d="M0 2 Q6 0.4 11 2 T22 2 M0 6.4 Q5 5 10 6.4 T22 6" fill="none" stroke="#2a1608" stroke-width=".9" opacity=".34"/><path d="M5 4 Q7 3 9 4" fill="none" stroke="#f0d8a8" stroke-width=".7" opacity=".5"/></pattern>'
   '<pattern id="tx_rock" width="26" height="22" patternUnits="userSpaceOnUse"><path d="M2 4 L9 2 L14 7 M16 12 L23 10 L25 17 M3 16 L8 20" fill="none" stroke="#1a1020" stroke-width="1" opacity=".38"/></pattern>')
 
 def line(d, color=INK, w=1.8, op=1, extra=''):

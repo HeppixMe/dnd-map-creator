@@ -3,7 +3,6 @@
 // and they follow the terrain automatically (paint desert and the sand ripples appear). The same drawings exist as "deko_*" sprites for placing by hand.
 import { CELL, type Terrain } from './terrain';
 import { bitmap, hasSprite, spriteById, worldSize } from './sprites';
-import { look } from './look';
 
 const GRID = 72;                                                   // one ornament candidate per 72 x 72 world units
 interface Rule { ids: string[]; p: number; s: [number, number]; margin: number }
@@ -32,7 +31,7 @@ export function drawDecor(ctx: CanvasRenderingContext2D, terrain: Terrain, v: { 
   const gx0 = Math.floor(v.x0 / GRID) - 1, gx1 = Math.floor(v.x1 / GRID) + 1, gy0 = Math.floor(v.y0 / GRID) - 1, gy1 = Math.floor(v.y1 / GRID) + 1;
   if ((gx1 - gx0 + 1) * (gy1 - gy0 + 1) > 12000) return;               // far zoomed out: skip instead of stalling
   const cls = (x: number, y: number) => terrain.get(Math.floor(x / CELL), Math.floor(y / CELL));
-  ctx.save(); ctx.globalAlpha = alpha; ctx.imageSmoothingEnabled = !look.pixel;
+  ctx.save(); ctx.globalAlpha = alpha; ctx.imageSmoothingEnabled = true;
   for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) {
     const px = (gx + 0.1 + 0.8 * hash(gx, gy, 2)) * GRID, py = (gy + 0.1 + 0.8 * hash(gx, gy, 3)) * GRID;
     const c = cls(px, py), rule = RULES[c];

@@ -30,6 +30,51 @@ export class Chunk {
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
+// ---------- ground texture ----------
+// Value noise in world coordinates (so chunks line up seamlessly) drives a per-biome surface: mottled grass with blade streaks, dark canopy clumps in forests,
+// rock strata on mountains, wind ripples on sand, soft drifts and sparkle on snow, murky puddles in swamps.
+const NZB = 512, NZ = new Float32Array(NZB * NZB);
+{ let seed = 1234567; for (let i = 0; i < NZ.length; i++) { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; NZ[i] = seed / 4294967296; } }
+const sm3 = (t: number) => t * t * (3 - 2 * t);
+function vnoise(x: number, y: number): number {
+  const ix = Math.floor(x), iy = Math.floor(y), fx = sm3(x - ix), fy = sm3(y - iy), M = NZB - 1;
+  const a = NZ[((iy & M) * NZB) + (ix & M)], b = NZ[((iy & M) * NZB) + ((ix + 1) & M)], c = NZ[(((iy + 1) & M) * NZB) + (ix & M)], d = NZ[(((iy + 1) & M) * NZB) + ((ix + 1) & M)];
+  return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+}
+const TX = new Float32Array(4);           // out: brightness multiplier, red/green/blue offsets
+function groundTex(c: number, wx: number, wy: number, wpp: number) {
+  const A = vnoise(wx / 140, wy / 140), B = vnoise(wx / 38 + 7.1, wy / 38 + 3.3);
+  const C = wpp < 3.2 ? vnoise(wx / 10 + 11.7, wy / 10 + 5.9) : 0.5, G = wpp < 2.2 ? vnoise(wx / 2.4 + 3.1, wy / 2.4 + 9.7) : 0.5;
+  let m = 1, dr = 0, dg = 0, db = 0;
+  switch (c) {
+    case 1: {   // grass
+      m = 1 + 0.13 * (A - 0.5) * 2 + 0.08 * (B - 0.5) * 2 + 0.06 * (C - 0.5) * 2 + 0.05 * (G - 0.5) * 2;
+      if (wpp < 2.6) m += 0.07 * (vnoise(wx / 2.1 + 5, wy / 9 + 2) - 0.5) * 2;
+      dr = 12 * (A - 0.5); db = -9 * (A - 0.5); break;
+    }
+    case 2: {   // forest floor / canopy clumps
+      const clump = sm3(Math.min(1, Math.max(0, (B - 0.3) / 0.35)));
+      m = 0.84 + 0.28 * clump + 0.07 * (C - 0.5) * 2 + 0.04 * (G - 0.5) * 2; dg = 6 * (A - 0.5); dr = -4 * (1 - clump); break;
+    }
+    case 3: {   // rock strata + cracks
+      m = 1 + 0.07 * Math.sin((wx * 0.5 + wy) * 0.09 + 7 * A) + 0.08 * (B - 0.5) * 2 + 0.05 * (C - 0.5) * 2 + 0.04 * (G - 0.5) * 2;
+      if (C < 0.16) m -= 0.1; break;
+    }
+    case 4: {   // sand: ripples + grain
+      m = 1 + 0.045 * Math.sin((wx * 0.35 + wy * 0.9) / 7 + 9 * A) + 0.07 * (A - 0.5) * 2 + 0.05 * (B - 0.5) * 2 + 0.06 * (G - 0.5) * 2;
+      dr = 6 * (A - 0.5); db = -8 * (A - 0.5); break;
+    }
+    case 5: {   // snow
+      m = 1 + 0.03 * (A - 0.5) * 2 + 0.03 * (B - 0.5) * 2 + (G > 0.9 ? 0.05 : 0); db = 7 * Math.max(0, 1 - m) * 6 + 2 * (B - 0.5); break;
+    }
+    case 6: {   // swamp: mottled, with murky puddles
+      m = 1 + 0.14 * (A - 0.5) * 2 + 0.1 * (B - 0.5) * 2 + 0.05 * (G - 0.5) * 2;
+      if (C < 0.2) { dr = -16; dg = -4; db = 14; m *= 0.95; } break;
+    }
+  }
+  TX[0] = m; TX[1] = dr; TX[2] = dg; TX[3] = db;
+}
+
 export class Terrain {
   chunks = new Map<string, Chunk>();
   static key(cx: number, cy: number) { return cx + ',' + cy; }
@@ -121,17 +166,7 @@ export class Terrain {
     return pad;
   }
 
-  /** Colour step for the pixel look (0 = smooth). Gradients from the soft class fields become flat colour bands. */
-  static posterize = 0;
-  /** After a look change every chunk must be drawn again. */
-  invalidateAll() { for (const ch of this.chunks.values()) { ch.dirty = true; ch.s = 0; } }
-  private redraw(cx: number, cy: number, ch: Chunk, S: number) {
-    this.redrawRaw(cx, cy, ch, S);
-    const q = Terrain.posterize; if (!q || !ch.s) return;
-    const g = ch.canvas.getContext('2d')!, N = ch.canvas.width, im = g.getImageData(0, 0, N, N), d = im.data;
-    for (let i = 0; i < d.length; i += 4) { d[i] = Math.round(d[i] / q) * q; d[i + 1] = Math.round(d[i + 1] / q) * q; d[i + 2] = Math.round(d[i + 2] / q) * q; d[i + 3] = d[i + 3] > 127 ? 255 : 0; }
-    g.putImageData(im, 0, 0);
-  }
+  private redraw(cx: number, cy: number, ch: Chunk, S: number) { this.redrawRaw(cx, cy, ch, S); }
   private redrawRaw(cx: number, cy: number, ch: Chunk, S: number) {
     const N = CHUNK * S; ch.canvas.width = ch.canvas.height = N; ch.s = S; ch.dirty = false; ch.fast = false;
     const ctx = ch.canvas.getContext('2d')!, P = CHUNK + 2 * R;
@@ -139,7 +174,14 @@ export class Terrain {
     const pad = this.padGrid(cx, cy);
     let any = false, solid = pad[0] !== 0; for (let i = 0; i < pad.length; i++) { if (pad[i]) any = true; if (pad[i] !== pad[0]) solid = false; }
     if (!any) return;                                    // nothing but sea around here
-    if (solid) { const c = COLORS[pad[0]]; ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; ctx.fillRect(0, 0, N, N); return; }   // deep inside one biome: no edges to draw
+    if (solid) {                                         // deep inside one biome: no edges to draw, only the surface texture
+      const c = COLORS[pad[0]], im = ctx.createImageData(N, N), d = im.data, wx0 = cx * CHUNK * CELL, wy0 = cy * CHUNK * CELL, wpp = CHUNK * CELL / N;
+      for (let oy = 0; oy < N; oy++) for (let ox = 0; ox < N; ox++) {
+        groundTex(pad[0], wx0 + (ox + 0.5) * wpp, wy0 + (oy + 0.5) * wpp, wpp); const o = (oy * N + ox) * 4;
+        d[o] = c[0] * TX[0] + TX[1]; d[o + 1] = c[1] * TX[0] + TX[2]; d[o + 2] = c[2] * TX[0] + TX[3]; d[o + 3] = 255;
+      }
+      ctx.putImageData(im, 0, 0); return;
+    }
     // tight class fields ([1 2 1] twice): crisp coast with no cell staircase. Only classes that occur here get a field.
     const f: (Float32Array | undefined)[] = [], tmp = new Float32Array(P * P), has = new Uint8Array(NCLASS + 1), pc: number[] = [];
     for (let i = 0; i < pad.length; i++) has[pad[i]] = 1;
@@ -158,6 +200,7 @@ export class Terrain {
       wide = vt;
     }
     const img = ctx.createImageData(N, N), d = img.data, npc = pc.length;
+    const wx0 = cx * CHUNK * CELL, wy0 = cy * CHUNK * CELL, wpp = CHUNK * CELL / N;
     const ink = S === 1 ? 0.2 : S === 2 ? 0.14 : 0.11, rip = S === 1 ? 1.9 : S === 2 ? 1.35 : 1;      // thicker lines when sampled coarsely
     for (let oy = 0; oy < N; oy++) {
       const fy = (oy + 0.5) / S - 0.5, y0 = Math.floor(fy), ty = fy - y0;
@@ -166,16 +209,17 @@ export class Terrain {
         const k00 = (1 - tx) * (1 - ty), k10 = tx * (1 - ty), k01 = (1 - tx) * ty, k11 = tx * ty;
         const wl = wide[i] * k00 + wide[i + 1] * k10 + wide[i + P] * k01 + wide[i + P + 1] * k11;
         if (wl < 0.015) continue;
-        let land = 0, cr = 0, cg = 0, cb = 0;
+        let land = 0, cr = 0, cg = 0, cb = 0, bestW = -1, best = 1;
         for (let q = 0; q < npc; q++) {
           const c = pc[q], fc = f[c]!, w = fc[i] * k00 + fc[i + 1] * k10 + fc[i + P] * k01 + fc[i + P + 1] * k11;
-          land += w; cr += w * COLORS[c][0]; cg += w * COLORS[c][1]; cb += w * COLORS[c][2];
+          land += w; if (w > bestW) { bestW = w; best = c; } cr += w * COLORS[c][0]; cg += w * COLORS[c][1]; cb += w * COLORS[c][2];
         }
         const o = (oy * N + ox) * 4, edge = 1 - smooth(0, ink, Math.abs(land - 0.5));   // ink coastline band
         let r: number, g: number, bl: number, al: number;
         if (land > 0.4) {
           const rim = (0.9 + 0.1 * smooth(0.5, 0.95, land)) / land;
           r = cr * rim; g = cg * rim; bl = cb * rim; al = smooth(0.4, 0.6, land);
+          groundTex(best, wx0 + (ox + 0.5) * wpp, wy0 + (oy + 0.5) * wpp, wpp); r = r * TX[0] + TX[1]; g = g * TX[0] + TX[2]; bl = bl * TX[0] + TX[3];
         } else {
           // shallows: a soft lighter band, plus thin wavy ripple lines that follow the coast
           r = SHALLOW_RGB[0]; g = SHALLOW_RGB[1]; bl = SHALLOW_RGB[2]; al = 0.55 * smooth(0.04, 0.34, wl);
@@ -202,10 +246,10 @@ export class Terrain {
    * pxPerCell = device pixels one cell covers at the current zoom; picks the render quality.
    * budgetMs limits re-rendering per call (interactive use); chunks left over are drawn stale and caught up next frame.
    */
-  draw(ctx: CanvasRenderingContext2D, v: { x0: number; y0: number; x1: number; y1: number }, pxPerCell: number, budgetMs = Infinity, pixel = false): boolean {
+  draw(ctx: CanvasRenderingContext2D, v: { x0: number; y0: number; x1: number; y1: number }, pxPerCell: number, budgetMs = Infinity): boolean {
     let pending = false;
-    const need = pixel ? 4 : pxPerCell <= 1 ? 1 : pxPerCell <= 2 ? 2 : 3, t0 = performance.now();   // pixel look: always 1 world unit per pixel, drawn without smoothing
-    ctx.imageSmoothingEnabled = !pixel;
+    const need = pxPerCell <= 1 ? 1 : pxPerCell <= 2 ? 2 : 3, t0 = performance.now();
+    ctx.imageSmoothingEnabled = true;
     for (const [k, ch] of this.chunks) {
       const [cx, cy] = k.split(',').map(Number), wx = cx * CHUNK_WORLD, wy = cy * CHUNK_WORLD;
       if (wx > v.x1 || wy > v.y1 || wx + CHUNK_WORLD < v.x0 || wy + CHUNK_WORLD < v.y0) continue;

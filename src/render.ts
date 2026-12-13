@@ -4,6 +4,7 @@ import { bitmap, spriteById, worldSize } from './sprites';
 import { CELL, SEA_RGB } from './terrain';
 import type { Layers } from './types';
 import { look } from './look';
+import { drawDecor, DECOR_MIN_ZOOM } from './decor';
 
 export type SelObj = { type: 'sprite'; obj: Sprite } | { type: 'line'; obj: Line } | { type: 'label'; obj: Label };
 export type Sel = SelObj | null;
@@ -19,7 +20,7 @@ export interface Overlay {
   ring: number | null;                  // brush radius in screen px
 }
 
-export const ALL_LAYERS: Layers = { terrain: true, lines: true, sprites: true, labels: true };
+export const ALL_LAYERS: Layers = { terrain: true, decor: true, lines: true, sprites: true, labels: true };
 export const visible = (min: number, max: number, z: number) => z >= min && z < max;
 /** Opacity for an object that lives between zoom min and max: it fades in/out over a zoom factor of 1.25 on either side of each limit instead of popping. */
 const FADE = 1.25, sstep = (t: number) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
@@ -292,6 +293,8 @@ export function render(ctx: CanvasRenderingContext2D, doc: Doc, cam: Cam, W: num
   const x0 = cam.x - W / 2 / z, y0 = cam.y - H / 2 / z, x1 = cam.x + W / 2 / z, y1 = cam.y + H / 2 / z;
   let pending = false;
   if (layers.terrain) pending = doc.terrain.draw(ctx, { x0, y0, x1, y1 }, z * dpr * CELL, ov ? 10 : Infinity, look.pixel);
+
+  if (layers.terrain && layers.decor) drawDecor(ctx, doc.terrain, { x0, y0, x1, y1 }, z, dpr, fa(DECOR_MIN_ZOOM, 99));
 
   if (layers.lines) {
     const pxs = look.pixel ? look.artPx * z * dpr : 0;               // device pixels per art pixel

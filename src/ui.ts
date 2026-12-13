@@ -274,6 +274,11 @@ export function createUI(api: UIApi) {
       onclick: (e: Event) => { ui.locks[k] = !ui.locks[k]; if (ui.locks[k]) { ui.sel = null; ui.multi = []; } (e.currentTarget as HTMLElement).blur(); } }, '🔓') as HTMLButtonElement;
     lockBtns.push([lk, k]);
     layersEl.append(h('div', { class: 'layer' }, h('label', { class: 'lyl' }, cb, label), lk));
+    if (k === 'terrain') {   // background ornaments: part of the terrain, no lock
+      const dc = h('input', { type: 'checkbox', 'data-layer': 'decor', checked: true }) as HTMLInputElement;
+      dc.onchange = () => { ui.layers.decor = dc.checked; dc.blur(); };
+      layersEl.append(h('div', { class: 'layer sub' }, h('label', { class: 'lyl', title: 'Gras, Blumen, Felsen, Sandriffel, Wellen und mehr im Hintergrund. Dieselben Motive gibt es als Sprites in der Gruppe Verzierungen.' }, dc, 'Verzierungen')));
+    }
   }
   const unlockRow = h('div', { class: 'actions', style: 'display:none' });
   const unlockBtn = h('button', { 'data-action': 'unlock-all', onclick: () => api.unlockAll() }, 'Alle entsperren'); unlockRow.append(unlockBtn); layersEl.append(unlockRow);

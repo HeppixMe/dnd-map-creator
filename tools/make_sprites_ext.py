@@ -640,11 +640,87 @@ def whale():
     put('wal', 'Wal', G_DR, spout + body + water, 140, 84, 80, 0, 3)
 whale()
 
+# ================================================================== decorations: small ornaments that the map draws into the background
+# (grass, flowers, ripples, waves ...) and that can also be placed by hand as sprites
+G_DEC = 'Verzierungen'
+GR, GRD, GRL = '#6a9c46', '#3f6b2e', '#9acb62'
+def _blade(x, y, dx, bend, h, c=GR, w=2.2):
+    d = f'M{x} {y} C{x + bend * .3} {y - h * .45} {x + dx * .7 + bend} {y - h * .75} {x + dx} {y - h}'
+    return line(d, GRD, w + 1.5) + line(d, c, w)
+def tuft(x, y, h=20, c=GR):
+    return ''.join(_blade(x + ox, y, dx, bd, h * k, c) for ox, dx, bd, k in ((-5, -6, -2, .8), (-2, -2, -1, 1), (1, 3, 2, .92), (4, 7, 3, .7), (7, 10, 4, .5)))
+def flower(x, y, c, r=2.6):
+    return (line(f'M{x} {y} L{x} {y + 9}', GRD, 1.6) + ''.join(f'<circle cx="{x + math.cos(a) * r:.1f}" cy="{y + math.sin(a) * r:.1f}" r="{r * .75:.1f}" fill="{c}" stroke="{INK}" stroke-width=".7"/>' for a in [i * 1.2566 for i in range(5)])
+            + f'<circle cx="{x}" cy="{y}" r="{r * .55:.1f}" fill="#f2c94c" stroke="{INK}" stroke-width=".6"/>')
+def _ell(x, y, rx, ry, fill, op=1, sw=1.4):
+    return f'<ellipse cx="{x}" cy="{y}" rx="{rx}" ry="{ry}" fill="{fill}" fill-opacity="{op}" stroke="{INK}" stroke-width="{sw}"/>'
+import math
+put('deko_gras', 'Grasbüschel', G_DEC, tuft(16, 34, 24) + tuft(38, 30, 18) + tuft(50, 36, 14, GRL), 64, 40, 30, .5)
+put('deko_blumen', 'Blumenwiese', G_DEC, tuft(14, 34, 16) + tuft(44, 34, 14, GRL) + flower(24, 18, '#f6f1e6') + flower(34, 12, '#e86a8a') + flower(46, 20, '#f2c94c') + flower(12, 22, '#b48be0'), 62, 42, 30, .6)
+def frond(ax, ay, ang, ln):
+    ex, ey = ax + math.cos(ang) * ln, ay + math.sin(ang) * ln
+    s = line(f'M{ax} {ay} Q{(ax + ex) / 2 + 3} {(ay + ey) / 2 - 3} {ex} {ey}', GRD, 2)
+    for i in range(1, 7):
+        t = i / 7; px, py = ax + (ex - ax) * t, ay + (ey - ay) * t - 1.5 * math.sin(t * 3.14)
+        l = (1 - t * .7) * 7
+        s += line(f'M{px:.1f} {py:.1f} l{-math.sin(ang) * l:.1f} {math.cos(ang) * l:.1f}', GR, 2.1) + line(f'M{px:.1f} {py:.1f} l{math.sin(ang) * l:.1f} {-math.cos(ang) * l:.1f}', GR, 2.1)
+    return s
+put('deko_farn', 'Farn', G_DEC, ''.join(frond(30, 38, -math.pi / 2 + a, 26) for a in (-1.0, -.5, 0, .5, 1.0)), 60, 42, 32, .6)
+put('deko_pilze', 'Pilze', G_DEC, ''.join(
+    f'<path d="M{x - 2.4} {y} L{x - 2} {y - 7} L{x + 2} {y - 7} L{x + 2.4} {y} Z" fill="#efe3c8" stroke="{INK}" stroke-width="1.1"/>'
+    f'<path d="M{x - r} {y - 6} C{x - r} {y - 6 - r} {x + r} {y - 6 - r} {x + r} {y - 6} C{x} {y - 4} {x} {y - 4} {x - r} {y - 6} Z" fill="{c}" stroke="{INK}" stroke-width="1.2"/>'
+    f'<circle cx="{x - r * .3:.1f}" cy="{y - 9}" r="1.1" fill="#fff"/><circle cx="{x + r * .4:.1f}" cy="{y - 8}" r=".9" fill="#fff"/>'
+    for x, y, r, c in ((14, 30, 7, '#c4452f'), (28, 34, 5, '#d98a3a'), (38, 28, 6, '#c4452f'))) + tuft(8, 34, 10), 48, 40, 26, .7)
+put('deko_baumstamm', 'Baumstamm', G_DEC, shape('M8 20 L50 18 C54 18 56 30 50 32 L8 34 C3 34 2 21 8 20 Z', '#9a6f45', fillp('M8 30 L50 28 L50 32 L8 34Z', '#000', .18), 2.2)
+    + _ell(8, 27, 4.6, 7, '#d8b27a', 1, 1.6) + line('M5 27 a3 4 0 1 0 6 0 a2 2.6 0 1 0 -4 0', '#8a6234', 1) + line('M20 22 C30 21 40 21 48 22', '#6a4a2a', 1.2, .7) + tuft(40, 36, 9) + tuft(54, 36, 7, GRL), 62, 42, 30, .8)
+def pebble(x, y, rx, ry, c='#a39a8a'):
+    return shape(f'M{x - rx} {y} C{x - rx} {y - ry * 1.3} {x + rx} {y - ry * 1.3} {x + rx} {y} C{x + rx} {y + ry * .8} {x - rx} {y + ry * .8} {x - rx} {y} Z', c, fillp(f'M{x} {y - ry * 1.2} C{x + rx * 1.2} {y - ry} {x + rx * 1.1} {y + ry * .8} {x} {y + ry * .8} Z', '#000', .16) + line(f'M{x - rx * .5} {y - ry * .5} C{x - rx * .2} {y - ry * .9} {x + rx * .2} {y - ry * .9} {x + rx * .4} {y - ry * .6}', '#f4efe2', 1.4, .8), 1.8)
+put('deko_geroell', 'Geröll', G_DEC, pebble(14, 30, 7, 5) + pebble(28, 34, 5, 3.6, '#b5ab98') + pebble(40, 28, 8, 6, '#968c7c') + pebble(52, 34, 4, 3, '#a39a8a') + pebble(22, 40, 3.4, 2.4, '#b5ab98'), 62, 46, 30, .5)
+put('deko_felsbrocken', 'Felsbrocken', G_DEC, shape('M6 36 L10 20 L22 10 L36 12 L46 24 L48 36 Z', '#8d8576', fillp('M30 12 L46 24 L48 36 L24 36 Z', '#000', .2) + fillp('M10 20 L22 10 L28 14 L16 26 Z', '#fff', .28), 2.4)
+    + line('M24 14 L22 24 L28 30', INK, 1.4, .6) + line('M34 18 L38 26', INK, 1.2, .5) + pebble(54, 36, 4, 3), 62, 44, 34, .5)
+_rp = lambda y, c, w=2.4, o=1: line(f'M4 {y} C14 {y - 7} 22 {y - 7} 32 {y} C42 {y + 7} 50 {y + 7} 60 {y}', c, w, o)
+put('deko_riffel', 'Sandriffel', G_DEC, _rp(10, '#a9823f', 3.2, .8) + _rp(10, '#f3e0a6', 1.8) + _rp(22, '#a9823f', 3.2, .8) + _rp(22, '#f3e0a6', 1.8) + _rp(34, '#a9823f', 3.2, .8) + _rp(34, '#f3e0a6', 1.8), 64, 44, 36, .5)
+def twig(x, y, ang, ln, d=0):
+    ex, ey = x + math.cos(ang) * ln, y + math.sin(ang) * ln
+    s = line(f'M{x} {y} L{ex:.1f} {ey:.1f}', '#6a4a2a', 2.2)
+    if d < 2:
+        for da in (-.6, .5): s += twig(x + (ex - x) * .6, y + (ey - y) * .6, ang + da, ln * .55, d + 1)
+    return s + (f'<circle cx="{ex:.1f}" cy="{ey:.1f}" r="1.3" fill="#c9a24a" stroke="{INK}" stroke-width=".5"/>' if d == 2 else '')
+put('deko_dornbusch', 'Dornbusch', G_DEC, ''.join(twig(30, 40, -math.pi / 2 + a, 22) for a in (-1.1, -.55, 0, .55, 1.1)) + _ell(30, 41, 9, 2.4, '#000', .14, 0), 60, 46, 28, .5)
+put('deko_schneewehe', 'Schneewehe', G_DEC, shape('M4 30 C10 14 26 12 34 18 C44 10 56 16 60 30 C44 34 20 34 4 30 Z', '#f6fafc', fillp('M34 18 C44 10 56 16 60 30 C50 33 40 33 30 32 Z', '#7fa4c4', .4), 2)
+    + line('M10 27 C18 20 24 20 30 24', '#9ab8d4', 1.6, .8) + line('M40 22 C46 19 52 21 55 26', '#9ab8d4', 1.4, .7), 66, 40, 36, .5)
+def spark(x, y, s, c='#fff'):
+    return f'<path d="M{x} {y - s} L{x + s * .28} {y - s * .28} L{x + s} {y} L{x + s * .28} {y + s * .28} L{x} {y + s} L{x - s * .28} {y + s * .28} L{x - s} {y} L{x - s * .28} {y - s * .28} Z" fill="{c}" stroke="#7fa4c4" stroke-width="1.1"/>'
+put('deko_funkeln', 'Eiskristalle', G_DEC, spark(14, 22, 8) + spark(34, 12, 5, '#e4f1fa') + spark(44, 30, 7) + spark(26, 36, 3.4, '#e4f1fa'), 56, 44, 26, .5)
+def reed(x, y, h, lean):
+    s = line(f'M{x} {y} C{x + lean * .3} {y - h * .5} {x + lean} {y - h * .8} {x + lean * 1.2} {y - h}', GRD, 3.4) + line(f'M{x} {y} C{x + lean * .3} {y - h * .5} {x + lean} {y - h * .8} {x + lean * 1.2} {y - h}', '#8cb25a', 1.8)
+    return s + f'<ellipse cx="{x + lean * 1.1:.1f}" cy="{y - h * .86:.1f}" rx="2.2" ry="5" fill="#7a4a24" stroke="{INK}" stroke-width=".9" transform="rotate({lean * 2.2:.0f} {x + lean * 1.1:.1f} {y - h * .86:.1f})"/>'
+put('deko_schilf', 'Schilf', G_DEC, _ell(30, 40, 22, 4.6, '#7fa8b8', .55, 0) + ''.join(reed(x, 40, h, l) for x, h, l in ((14, 30, -5), (22, 38, -2), (30, 28, 3), (38, 36, 5), (46, 26, 7))), 62, 46, 30, .5)
+put('deko_pfuetze', 'Pfütze', G_DEC, _ell(30, 24, 24, 10, '#6fa0bf', .95, 1.8) + _ell(30, 24, 17, 6, '#8fc0da', .9, 0) + line('M16 22 C22 19 30 19 36 21', '#fff', 2, .85) + tuft(10, 30, 9) + tuft(52, 30, 8, GRL), 60, 38, 32, .6)
+def wave(x, y, w, c, sw=2.6):
+    d = f'M{x} {y}'; n = max(1, int(w / 28))
+    for _ in range(n): d += ' c4 -9 12 -9 14 0 c2 8 10 8 14 -2'
+    return line(d, c, sw, .95)
+put('deko_welle1', 'Wellen klein', G_DEC, wave(6, 12, 34, WATER_D) + wave(14, 24, 28, '#fff'), 54, 34, 34, .4)
+put('deko_welle2', 'Wellen mittel', G_DEC, wave(4, 8, 60, WATER_D) + wave(14, 19, 50, '#fff') + wave(2, 30, 44, WATER_D), 76, 38, 52, .4)
+put('deko_welle3', 'Wellenkamm', G_DEC, line('M6 30 C14 8 36 4 52 20 C40 14 28 18 24 28 C20 24 12 24 6 30 Z', WATER_D, 2.2) + fillp('M6 30 C14 8 36 4 52 20 C40 14 28 18 24 28 C20 24 12 24 6 30 Z', '#d9eef8', .75) + line('M14 20 C22 12 34 10 44 17', '#fff', 2.2, .9), 60, 40, 36, .4)
+put('deko_seerose', 'Seerosen', G_DEC, ''.join(
+    f'<path d="M{x} {y} L{x + r * math.cos(.5):.1f} {y + r * math.sin(.5) * .55:.1f} A{r} {r * .55} 0 1 1 {x + r * math.cos(-.5):.1f} {y + r * math.sin(-.5) * .55:.1f} Z" fill="#5f9a4a" stroke="{INK}" stroke-width="1.3"/>' for x, y, r in ((18, 26, 13), (40, 20, 10), (36, 34, 8)))
+    + ''.join(f'<ellipse cx="{x + math.cos(a) * 3.4:.1f}" cy="{y + math.sin(a) * 2:.1f}" rx="2.8" ry="1.6" fill="#f6c6d6" stroke="{INK}" stroke-width=".7" transform="rotate({math.degrees(a):.0f} {x + math.cos(a) * 3.4:.1f} {y + math.sin(a) * 2:.1f})"/>' for x, y in ((40, 18),) for a in (0, 1.26, 2.5, 3.8, 5.0)) + f'<circle cx="40" cy="18" r="1.8" fill="#f2c94c" stroke="{INK}" stroke-width=".6"/>', 60, 44, 34, .5)
+put('deko_strudel', 'Strudel', G_DEC, line('M30 20 C36 20 38 26 32 28 C24 30 18 24 22 16 C28 8 42 10 44 22 C46 34 32 40 20 34 C8 28 10 12 24 6', WATER_D, 2.4) + line('M30 20 C36 20 38 26 32 28 C24 30 18 24 22 16 C28 8 42 10 44 22', '#fff', 1.6, .9), 58, 46, 34, .4)
+def fish(x, y, s, a):
+    return (f'<g transform="translate({x} {y}) rotate({a}) scale({s})"><path d="M-9 0 C-4 -6 4 -6 9 0 C4 6 -4 6 -9 0 Z M9 0 L15 -5 L15 5 Z" fill="#3e6f93" stroke="{INK}" stroke-width="1.1"/>'
+            f'<path d="M-6 0 C-2 -3 3 -3 6 -1" fill="none" stroke="#bfe0f2" stroke-width="1.2"/><circle cx="-5.5" cy="-1" r="1" fill="#fff"/></g>')
+put('deko_fischschwarm', 'Fischschwarm', G_DEC, fish(16, 14, 1, -14) + fish(34, 24, .8, -8) + fish(22, 34, .7, -18) + wave(6, 42, 28, '#fff', 2), 60, 48, 36, .5)
+put('deko_eisscholle', 'Eisscholle', G_DEC, shape('M6 26 L14 14 L34 10 L52 16 L58 28 L44 38 L20 38 Z', '#eaf5fb', fillp('M34 10 L52 16 L58 28 L44 38 L30 38 Z', '#7fa4c4', .4) + fillp('M14 14 L34 10 L30 16 L18 22 Z', '#fff', .7), 2.2) + line('M20 24 L30 28 L38 24', '#9ab8d4', 1.4, .8) + wave(6, 44, 40, '#fff', 2), 66, 50, 38, .4)
+
+DECOR = ['deko_gras', 'deko_blumen', 'deko_farn', 'deko_pilze', 'deko_baumstamm', 'deko_geroell', 'deko_felsbrocken', 'deko_riffel', 'deko_dornbusch', 'deko_schneewehe', 'deko_funkeln', 'deko_schilf', 'deko_pfuetze', 'deko_welle1', 'deko_welle2', 'deko_welle3', 'deko_seerose', 'deko_strudel', 'deko_fischschwarm', 'deko_eisscholle']
+
 # ================================================================== metadata for the original sprites, manifest
 BASE = {  # id: (label, group, min zoom, max zoom)
  'mountain': ('Berg', G_MT, 0, 3), 'range': ('Gebirgskette', G_MT, 0, 1.5), 'hills': ('Hügel', G_MT, 0, 2.5), 'crag': ('Felsmassiv', G_MT, 0, 2.5), 'rock': ('Fels', G_MT, .8, 99),
  'tree': ('Laubbaum', G_NAT, .26, 99), 'pine': ('Nadelbaum (rund)', G_NAT, .26, 99), 'bush': ('Busch', G_NAT, 1.2, 99), 'waves': ('Wellen', 'Hafen und Schiffe', .2, 3),
- 'town': ('Dorf (Symbol)', G_LM, 0, 1.2), 'castle': ('Burg', G_LM, 0, 99), 'tower': ('Turm', G_LM, .5, 99), 'walls': ('Stadtmauer (Stück)', G_LM, .8, 99), 'church': ('Kirche', G_LM, 1.0, 99),
+ 'town': ('Dorf (Symbol)', G_LM, 0, 0.8), 'castle': ('Burg', G_LM, 0, 99), 'tower': ('Turm', G_LM, .5, 99), 'walls': ('Stadtmauer (Stück)', G_LM, .8, 99), 'church': ('Kirche', G_LM, 1.0, 99),
  'windmill': ('Windmühle', 'Hütten und Höfe', .8, 99), 'house': ('Haus (einfach)', 'Hütten und Höfe', 1.2, 99), 'cottage': ('Kate', 'Hütten und Höfe', 1.2, 99), 'barn': ('Scheune', 'Hütten und Höfe', 1.2, 99),
  'ship': ('Segelschiff', G_SH, 0, 3), 'serpent': ('Seeschlange', G_DR, 0, 3), 'dragon': ('Grüner Drache', G_DR, 0, 3), 'compass': ('Kompassrose', 'Plätze und Stadtmöbel', 0, 99),
  'dune': ('Düne', G_DE, 0, 2.5), 'palm': ('Palme', G_DE, .26, 99), 'cactus': ('Kaktus', G_DE, .4, 99), 'snowpine': ('Schneetanne (rund)', G_NAT, .26, 99), 'deadtree': ('Toter Baum', G_NAT, .4, 99),

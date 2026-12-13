@@ -69,7 +69,7 @@ const P = (x, y) => [OX + x, OY + y];
   const r0 = await p.evaluate(() => __map.ui.radiusPx); await p.keyboard.press(']'); ok(await p.evaluate(() => __map.ui.radiusPx) > r0, '] enlarges brush'); await p.keyboard.press('[');
 
   // ---- sprites: palette, ghost, scatter ----
-  await p.keyboard.press('s'); await frame(); ok(await p.evaluate(() => __map.SPRITES.length) === 214, 'manifest holds 214 sprites');
+  await p.keyboard.press('s'); await frame(); ok(await p.evaluate(() => __map.SPRITES.length) === 234, 'manifest holds 234 sprites');
   ok(await p.locator('#palette details').count() >= 10, 'sprite palette is grouped into collapsible sections');
   await p.fill('[data-prop=sprite-search]', 'zauber'); await frame(); ok(await p.locator('[data-kind=laden_zaubershop]').count() === 1, 'palette search finds the wizard shop');
   await p.fill('[data-prop=sprite-search]', 'mountain'); await frame(); ok(await p.locator('[data-kind=mountain] img').count() === 1, 'mountain sprite in palette');
@@ -200,7 +200,7 @@ const P = (x, y) => [OX + x, OY + y];
 
   // =====================================================================================
   // ---- 32 sprites, all images load ----
-  ok(await p.evaluate(() => __map.SPRITES.length === 214 && __map.SPRITES.every(k => k.img.complete && k.img.naturalWidth > 0)), 'all 214 sprite images load');
+  ok(await p.evaluate(() => __map.SPRITES.length === 234 && __map.SPRITES.every(k => k.img.complete && k.img.naturalWidth > 0)), 'all 234 sprite images load');
   await p.click('[data-action=new]'); await frame();
   const dims = await p.evaluate(() => ({ w: __map.view.w, h: __map.view.h }));
   const at = (dx, dy) => [OX + dims.w / 2 + dx, OY + dims.h / 2 + dy];
@@ -300,6 +300,15 @@ const P = (x, y) => [OX + x, OY + y];
     const st = await S(); ok(st.s > 25 && st.l >= 2 && st.t >= 3 && st.land > 5000, `template ${t}: ${st.s} sprites, ${st.l} lines, ${st.t} labels`);
     await p.evaluate(() => { __map.ui.lod = true; }); await p.waitForTimeout(500); await p.screenshot({ path: path.join(OUT, `tpl-${t}.png`) });
   }
+  // ---- background ornaments: part of the terrain, switchable, and also available as sprites ----
+  ok(await p.evaluate(() => __map.SPRITES.filter(k => k.group === 'Verzierungen').length) === 20, '20 ornament sprites in the group Verzierungen');
+  await p.evaluate(() => { __map.cam.x = 8192; __map.cam.y = 8192 + 100; __map.cam.zoom = 0.9; __map.invalidate(); }); await p.waitForTimeout(1500);
+  const withDecor = await p.locator('canvas').first().screenshot();
+  await p.locator('[data-layer=decor]').uncheck(); await p.waitForTimeout(500);
+  ok(await p.evaluate(() => __map.ui.layers.decor === false), 'ornament layer switches off');
+  const noDecor = await p.locator('canvas').first().screenshot();
+  await p.locator('[data-layer=decor]').check(); await p.waitForTimeout(500);
+  ok(!withDecor.equals(noDecor) && await p.evaluate(() => __map.ui.layers.decor === true), 'ornaments change the picture and come back');
   ok(await p.evaluate(() => { const ks = new Set(__map.doc.sprites.map(s => s.kind)); return ['bridge', 'lighthouse', 'tent', 'steg'].every(k => ks.has(k)) && (ks.has('festung') || ks.has('castle')) && __map.doc.lines.some(l => l.type === 'district'); }), 'harbour template: generated harbour town with piers, fortress, bridge, lighthouse');
   await p.click('[data-template=archipel]').catch(() => {}); // dialog is closed: no-op
 

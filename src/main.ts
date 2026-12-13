@@ -28,7 +28,7 @@ const ZOOM_MIN = 0.03, ZOOM_MAX = 12;
 const ui: UIState = {
   tool: 'select', terrain: 1, radiusPx: 40, kind: 'tanne', scatter: false, lineType: 'river', level: 'region',
   sel: null, hover: null, draft: null, cursor: null, multi: [], marquee: null, density: 1,
-  layers: { terrain: true, lines: true, sprites: true, labels: true }, lod: true,
+  layers: { terrain: true, decor: true, lines: true, sprites: true, labels: true }, lod: true,
   locks: { terrain: false, lines: false, sprites: false, labels: false }, autofill: false, forest: 'nadel', spriteQuery: '',
   city: { kind: 'monarchie', culture: 'mittel', density: 1, wall: true, seed: 1, name: '', replace: true },
 };

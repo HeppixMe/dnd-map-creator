@@ -46,6 +46,9 @@ const P = (x, y) => [OX + x, OY + y];
   // ---- zoom ----
   await p.mouse.move(...P(500, 400)); const z0 = (await S()).z; await p.mouse.wheel(0, -300); await p.waitForTimeout(80);
   const z1 = (await S()).z; ok(z1 > z0 && z1 / z0 < 2, `stepless zoom ${z0.toFixed(3)} -> ${z1.toFixed(3)}`);
+  await p.waitForTimeout(700); const z2 = (await S()).z; ok(z2 / z0 > 1.45 && z2 / z0 < 1.7, `wheel zoom glides to its target (${(z2 / z0).toFixed(2)}x)`);
+  const fade = await p.evaluate(async () => { const { fadeAlpha } = await import('/src/render.ts'); return [fadeAlpha(0.9, 99, 0.6), fadeAlpha(0.9, 99, 0.9), fadeAlpha(0.9, 99, 1.4), fadeAlpha(0, 3, 1), fadeAlpha(0, 3, 3), fadeAlpha(0, 3, 5)]; });
+  ok(fade[0] < 0.02 && Math.abs(fade[1] - 0.5) < 0.02 && fade[2] > 0.98 && fade[3] > 0.98 && Math.abs(fade[4] - 0.5) < 0.02 && fade[5] < 0.02, `objects fade in and out smoothly ${fade.map(v => v.toFixed(2)).join(' ')}`);
   for (let i = 0; i < 5; i++) await p.mouse.wheel(0, -200);
   await p.click('[data-level-zoom=kontinent]'); await p.waitForTimeout(450);
   ok(Math.abs((await S()).z - 0.06) < 0.002, 'level button zooms to Kontinent'); ok(await p.locator('[data-level-zoom=kontinent].on').count() === 1, 'level segment highlights');

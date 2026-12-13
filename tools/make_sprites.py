@@ -7,12 +7,43 @@ INK = '#3a2a1d'
 OUT = os.path.join(os.path.dirname(__file__), '_svg')     # vector sources; build_sprites.sh turns them into pixel-art PNGs in public/sprites
 _ids = itertools.count(1)
 
-def shape(d, fill, shade='', sw=3, extra_stroke=''):
-    """Filled path with clipped shading layer and an ink outline on top."""
+def _hex(c):
+    c = c.lstrip('#'); c = ''.join(ch * 2 for ch in c) if len(c) == 3 else c
+    return tuple(int(c[i:i + 2], 16) for i in (0, 2, 4))
+def mix(c1, c2, t):
+    a, b = _hex(c1), _hex(c2); return '#%02x%02x%02x' % tuple(round(a[i] + (b[i] - a[i]) * t) for i in range(3))
+def _ishex(c): return isinstance(c, str) and c.startswith('#') and len(c.lstrip('#')) in (3, 6)
+
+def shape(d, fill, shade='', sw=3, extra_stroke='', tex=None, vol=1.0):
+    """Volumetric shape: gradient fill (light top-left, cool shadow bottom-right), optional texture pattern, the caller's shading layer,
+    soft ambient occlusion and a rim highlight clipped to the shape, then the ink outline."""
     i = next(_ids)
-    return (f'<defs><clipPath id="c{i}"><path d="{d}"/></clipPath></defs>'
-            f'<path d="{d}" fill="{fill}"/><g clip-path="url(#c{i})">{shade}</g>'
+    if not _ishex(fill):                                   # url(...) or named fills: keep flat, only add the volume layers
+        base = '#8a8a8a'; body = f'<path d="{d}" fill="{fill}"/>'; defs = ''
+    else:
+        lt, dk = mix(fill, '#fffbe8', .34 * vol), mix(mix(fill, '#241a4a', .42 * vol), '#000000', .05)
+        defs = (f'<linearGradient id="g{i}" x1=".1" y1="0" x2=".9" y2="1"><stop offset="0" stop-color="{lt}"/><stop offset=".42" stop-color="{fill}"/>'
+                f'<stop offset="1" stop-color="{dk}"/></linearGradient>')
+        body = f'<path d="{d}" fill="url(#g{i})"/>'; base = fill
+    t = f'<path d="{d}" fill="url(#{TEX[tex]})" opacity=".55"/>' if tex in TEX else ''
+    ao = mix(base, '#1e1236', .62) if _ishex(base) else '#2a1d3a'
+    defs += (f'<clipPath id="c{i}"><path d="{d}"/></clipPath><filter id="b{i}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="{1.6 + sw * .5:.1f}"/></filter>')
+    fx = (f'<g clip-path="url(#c{i})">{shade}{t}'
+          f'<path d="{d}" fill="none" stroke="{ao}" stroke-width="{sw * 3.4 * vol:.1f}" opacity=".42" transform="translate(-1.6 -2.4)" filter="url(#b{i})"/>'
+          f'<path d="{d}" fill="none" stroke="#fffbe6" stroke-width="{sw * 2.4 * vol:.1f}" opacity=".5" transform="translate(1.6 2.4)" filter="url(#b{i})"/></g>')
+    return (f'<defs>{defs}</defs>{body}{fx}'
             f'<path d="{d}" fill="none" stroke="{INK}" stroke-width="{sw}" {extra_stroke}/>')
+
+# texture patterns (userSpaceOnUse so they scale with the sprite); referenced by shape(..., tex=name)
+TEX = {'tiles': 'tx_tiles', 'brick': 'tx_brick', 'planks': 'tx_planks', 'stone': 'tx_stone', 'thatch': 'tx_thatch', 'scales': 'tx_scales', 'rock': 'tx_rock'}
+TEX_DEFS = (
+  '<pattern id="tx_tiles" width="12" height="9" patternUnits="userSpaceOnUse"><path d="M0 8.5 Q3 3 6 8.5 Q9 3 12 8.5 M-6 4 Q-3 -1.5 0 4 Q3 -1.5 6 4 Q9 -1.5 12 4 Q15 -1.5 18 4" fill="none" stroke="#2a1630" stroke-width="1" opacity=".55"/><path d="M1 3 L5 3 M7 7.5 L11 7.5" stroke="#fff" stroke-width=".8" opacity=".35"/></pattern>'
+  '<pattern id="tx_brick" width="14" height="8" patternUnits="userSpaceOnUse"><path d="M0 0.5 H14 M0 4.5 H14 M3 0.5 V4.5 M10 4.5 V8.5" fill="none" stroke="#2a1630" stroke-width=".9" opacity=".5"/></pattern>'
+  '<pattern id="tx_planks" width="8" height="20" patternUnits="userSpaceOnUse"><path d="M0.5 0 V20 M4 0 V20" fill="none" stroke="#2a1630" stroke-width=".9" opacity=".45"/><path d="M2 4 Q3 8 2 12 M6 9 Q5 14 6 18" fill="none" stroke="#2a1630" stroke-width=".6" opacity=".3"/></pattern>'
+  '<pattern id="tx_stone" width="22" height="12" patternUnits="userSpaceOnUse"><path d="M0 .5 H22 M0 6.5 H22 M5 .5 V6.5 M16 6.5 V12.5" fill="none" stroke="#2a1630" stroke-width=".9" opacity=".48"/><path d="M8 3 H12 M2 9 H6 M18 9 H21" stroke="#fff" stroke-width=".8" opacity=".3"/></pattern>'
+  '<pattern id="tx_thatch" width="7" height="14" patternUnits="userSpaceOnUse"><path d="M1 0 L2 14 M3.5 0 L3 14 M6 0 L5 14" fill="none" stroke="#3a2a10" stroke-width=".9" opacity=".5"/><path d="M0 9 H7" stroke="#fff" stroke-width=".6" opacity=".25"/></pattern>'
+  '<pattern id="tx_scales" width="10" height="8" patternUnits="userSpaceOnUse"><path d="M0 8 Q5 -1 10 8 M-5 4 Q0 -5 5 4 Q10 -5 15 4" fill="none" stroke="#1a0c20" stroke-width=".9" opacity=".4"/></pattern>'
+  '<pattern id="tx_rock" width="26" height="22" patternUnits="userSpaceOnUse"><path d="M2 4 L9 2 L14 7 M16 12 L23 10 L25 17 M3 16 L8 20" fill="none" stroke="#1a1020" stroke-width="1" opacity=".38"/></pattern>')
 
 def line(d, color=INK, w=1.8, op=1, extra=''):
     return f'<path d="{d}" fill="none" stroke="{color}" stroke-width="{w}" stroke-opacity="{op}" {extra}/>'
@@ -34,7 +65,7 @@ MANIFEST = {}
 def svg(name, w, h, body):
     W, H = w + 2 * PAD, h + 2 * PAD
     s = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">'
-         f'<g transform="translate({PAD} {PAD})" stroke-linejoin="round" stroke-linecap="round">{body}</g></svg>')
+         f'<defs>{TEX_DEFS}</defs><g transform="translate({PAD} {PAD})" stroke-linejoin="round" stroke-linecap="round">{body}</g></svg>')
     open(os.path.join(OUT, name + '.svg'), 'w').write(s)
     MANIFEST[name] = {'w': W, 'h': H, 'world': WORLD_WIDTH[name]}
     print(name, W, H)
@@ -59,10 +90,16 @@ def mountain_body():
              + line('M86 56 C90 72 96 88 110 104', '#fff', 1.6, .35) + line('M94 64 C98 78 106 92 118 104', INK, 1.4, .45)
              + line('M78 80 C80 92 84 100 90 112', INK, 1.4, .45)
              + fillp('M4 112 C40 104 100 104 138 112 L138 122 L4 122 Z', '#6e6354', .35))
-    base = shape(d, '#c2b7a2', shade, 3.2)
+    shade += (fillp('M64 18 L40 62 L54 72 L67 34 Z', '#ffffff', .17) + fillp('M98 54 L120 96 L104 100 L92 66 Z', '#2a1d3a', .14)
+              + line('M30 90 C44 84 60 88 72 80 M44 74 C56 70 66 72 74 66 M84 78 C96 80 108 86 120 96', INK, 1.1, .35)
+              + line('M58 28 C54 36 50 44 46 52 M90 46 C94 52 98 58 104 66', '#fff', 1.6, .45)
+              + ''.join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="#e6dccb" stroke="{INK}" stroke-width=".9" opacity=".75"/>' for x, y, r in
+                        [(22, 108, 2.4), (30, 111, 1.8), (46, 112, 2.2), (60, 113, 1.6), (86, 112, 2.4), (100, 111, 1.8), (118, 109, 2.2), (128, 111, 1.6)]))
+    base = shape(d, '#c2b7a2', shade, 3.2, tex='rock')
     cap = shape('M50 48 C56 38 60 28 64 18 C67 10 73 8 76 14 C82 26 88 36 96 50 C90 46 86 54 80 48 C76 56 72 48 68 54 C64 46 60 56 56 48 C54 52 52 50 50 48 Z',
                 SNOW, fillp('M76 14 C82 26 88 36 96 50 C90 46 86 54 80 48 C76 56 76 40 76 14Z', '#bcd0e0', .8), 2.4)
-    return base + cap
+    pines = ''.join(f'<path d="M{x} {y-14*k} L{x-5*k} {y} L{x+5*k} {y} Z" fill="#3f7a4c" stroke="{INK}" stroke-width="1.2"/><path d="M{x} {y-14*k} L{x-5*k} {y} L{x} {y} Z" fill="#6fa86e" opacity=".7"/>' for x, y, k in [(14, 112, 1), (22, 114, .8), (122, 113, 1), (130, 113, .8)])
+    return base + cap + pines
 
 def snippet_mountain():
     svg('mountain', 142, 124, shadow(72, 116, 58, 5, .18) + mountain_body())

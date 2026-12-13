@@ -27,7 +27,7 @@ export const LINE_STYLE = LINE_DEF;
 /** Drawing order: areas underneath, then water, roads, borders. */
 const LINE_ORDER = ['field', 'park', 'hill', 'district', 'plaza', 'river', 'stream', 'canal', 'path', 'dirt', 'road', 'cobble', 'avenue', 'alley', 'border', 'fence', 'hedge', 'palisade', 'wall'];
 
-export const labelFont = (l: Label) => `700 ${l.size}px "Pixelify Sans", Palatino, Georgia, serif`;
+export const labelFont = (l: Label) => (look.pixel ? `700 ${l.size}px "Pixelify Sans", Palatino, Georgia, serif` : `600 ${l.size}px Palatino, "Palatino Linotype", Georgia, serif`);
 
 export function tracePath(ctx: CanvasRenderingContext2D, p: [number, number][], closed = false) {
   const n = p.length;
@@ -194,7 +194,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, f: Frame, z: number, v:
   }
   // title ribbon
   if (f.title) {
-    const fs = m * 1.5; ctx.font = `700 ${fs}px "Pixelify Sans", Palatino, Georgia, serif`; (ctx as any).letterSpacing = `${fs * 0.12}px`;
+    const fs = m * 1.5; ctx.font = look.pixel ? `700 ${fs}px "Pixelify Sans", Palatino, Georgia, serif` : `700 ${fs}px Palatino, "Palatino Linotype", Georgia, serif`; (ctx as any).letterSpacing = `${fs * 0.12}px`;
     const tw = ctx.measureText(f.title).width + fs * 1.6, cx = f.x0 + w / 2, cy = f.y0 - m * 0.5;
     ctx.beginPath(); ctx.moveTo(cx - tw / 2 - fs * 0.9, cy - fs * 0.7); ctx.lineTo(cx - tw / 2, cy - fs * 0.7); ctx.quadraticCurveTo(cx, cy - fs * 1.0, cx + tw / 2, cy - fs * 0.7); ctx.lineTo(cx + tw / 2 + fs * 0.9, cy - fs * 0.7);
     ctx.lineTo(cx + tw / 2 + fs * 0.5, cy + fs * 0.05); ctx.lineTo(cx + tw / 2 + fs * 0.9, cy + fs * 0.8); ctx.lineTo(cx + tw / 2, cy + fs * 0.8); ctx.quadraticCurveTo(cx, cy + fs * 0.5, cx - tw / 2, cy + fs * 0.8); ctx.lineTo(cx - tw / 2 - fs * 0.9, cy + fs * 0.8);

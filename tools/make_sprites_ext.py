@@ -350,6 +350,8 @@ def fir_body(tiers=4, w=46, h=116, pal='green', snow=False, trunk=True):
         sh = (fillp(f'M{cx} {y0} C{cx+hw*.25} {y0+th*.3} {cx+hw*.7} {y0+th*.65} {cx+hw+3} {y1+2} L{cx} {y1+3} Z', cd, .6)
               + line(f'M{cx-hw*.55} {y0+th*.72} C{cx-hw*.4} {y0+th*.5} {cx-hw*.22} {y0+th*.32} {cx-hw*.06} {y0+th*.18}', cl, 2.2, .85))
         out += shape(d, c, sh, 2.6)
+        needles = ''.join(line(f'M{cx+(i/6-.5)*2*hw*.92} {y1+1-abs(i/6-.5)*th*.28} l{(i/6-.5)*3.2} {5.5}', cd, 1.3, .85) + line(f'M{cx+(i/6-.5)*2*hw*.92+2.2} {y1-1-abs(i/6-.5)*th*.28} l{(i/6-.5)*2.2} {4}', cl, 1, .6) for i in range(1, 6))
+        out += needles + line(f'M{cx} {y0+th*.18} L{cx-hw*.5} {y1-th*.22} M{cx} {y0+th*.18} L{cx+hw*.5} {y1-th*.22}', cd, 1, .35)
         if snow: out += shape(f'M{cx} {y0} C{cx+hw*.18} {y0+th*.28} {cx+hw*.4} {y0+th*.45} {cx+hw*.55} {y0+th*.55} C{cx+hw*.4} {y0+th*.5} {cx+hw*.3} {y0+th*.62} {cx+hw*.15} {y0+th*.5} C{cx+hw*.05} {y0+th*.62} {cx-hw*.1} {y0+th*.5} {cx-hw*.2} {y0+th*.6} C{cx-hw*.3} {y0+th*.5} {cx-hw*.42} {y0+th*.55} {cx-hw*.55} {y0+th*.55} C{cx-hw*.4} {y0+th*.45} {cx-hw*.18} {y0+th*.28} {cx} {y0} Z', SNOW, '', 1.6)
     return shadow(cx, h - 3, w * .38, 3.5) + out, w, h
 def fput(name, label, world, **kw):

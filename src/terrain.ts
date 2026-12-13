@@ -123,6 +123,8 @@ export class Terrain {
 
   /** Colour step for the pixel look (0 = smooth). Gradients from the soft class fields become flat colour bands. */
   static posterize = 0;
+  /** After a look change every chunk must be drawn again. */
+  invalidateAll() { for (const ch of this.chunks.values()) { ch.dirty = true; ch.s = 0; } }
   private redraw(cx: number, cy: number, ch: Chunk, S: number) {
     this.redrawRaw(cx, cy, ch, S);
     const q = Terrain.posterize; if (!q || !ch.s) return;

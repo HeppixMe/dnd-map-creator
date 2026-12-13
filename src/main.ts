@@ -1,5 +1,5 @@
 import { Doc, type Label, type Line, type ObjSnap } from './doc';
-import { look } from './look';
+import { look, onLookChange } from './look';
 import { Terrain } from './terrain';
 import { History, type Entry } from './history';
 import { render, labelHalfSize, selBox, handlePositions, visible, spreadLabels, type Cam, type Sel, type SelObj } from './render';
@@ -332,7 +332,8 @@ function autofillAt(wx: number, wy: number, seen: Set<string>) {
 
 // ---------- pointer input ----------
 let drag: Drag | null = null, spaceDown = false, ready = false;
-Terrain.posterize = look.pixel ? look.posterize : 0;
+const applyTerrainLook = () => { Terrain.posterize = look.pixel ? look.posterize : 0; doc.terrain.invalidateAll(); invalidate(); };
+onLookChange(applyTerrainLook); Terrain.posterize = look.pixel ? look.posterize : 0;
 // pixel font for map text (SIL OFL, see ASSETS.md); redraw once it has loaded
 for (const [w, f] of [['700', 'pixelify-sans-latin-700-normal.woff2'], ['400', 'pixelify-sans-latin-400-normal.woff2']])
   new FontFace('Pixelify Sans', `url(${import.meta.env.BASE_URL}fonts/${f})`, { weight: w }).load().then(ff => { (document.fonts as any).add(ff); invalidate(); }).catch(() => { /* falls back to a serif font */ });

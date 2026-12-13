@@ -19,6 +19,13 @@ const P = (x, y) => [OX + x, OY + y];
     land: [...__map.doc.terrain.chunks.values()].reduce((n, ch) => n + ch.data.filter(v => v).length, 0) }));
   const stroke = async pts => { await p.mouse.move(...pts[0].map((v, i) => v + (i ? OY : OX))); await p.mouse.down(); for (const q of pts.slice(1)) await p.mouse.move(...P(...q), { steps: 8 }); await p.mouse.up(); };
   const click = (x, y) => p.mouse.click(...P(x, y));
+  const kind = async id => {   // palette groups are collapsible: search first (retry once: the panel can rebuild while typing)
+    for (let t = 0; t < 3; t++) {
+      await p.fill('[data-prop=sprite-search]', id); await frame();
+      if (await p.locator(`[data-kind="${id}"]`).count()) break; await p.waitForTimeout(300);
+    }
+    await p.click(`[data-kind="${id}"]`);
+  };
   const frame = () => p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
   const tool = async t => { await p.click(`button[data-tool=${t}]`); await frame(); };
   const activeTool = () => p.evaluate(() => __map.ui.tool);
@@ -34,7 +41,7 @@ const P = (x, y) => [OX + x, OY + y];
   // ---- keyboard tool switching and panels ----
   for (const [k, t] of [['b', 'brush'], ['s', 'sprite'], ['l', 'line'], ['t', 'label'], ['e', 'erase'], ['h', 'pan'], ['v', 'select']]) { await p.keyboard.press(k); ok(await activeTool() === t, `key ${k} -> ${t}`); }
   await p.keyboard.press('b'); await frame(); ok(await p.locator('button[data-tool=brush].on').count() === 1, 'active tool highlighted');
-  ok(await p.locator('[data-terrain]').count() === 4, 'terrain palette visible for brush');
+  ok(await p.locator('[data-terrain]').count() === 7, 'terrain palette visible for brush (Meer + 6 Typen)');
 
   // ---- zoom ----
   await p.mouse.move(...P(500, 400)); const z0 = (await S()).z; await p.mouse.wheel(0, -300); await p.waitForTimeout(80);
@@ -59,15 +66,17 @@ const P = (x, y) => [OX + x, OY + y];
   const r0 = await p.evaluate(() => __map.ui.radiusPx); await p.keyboard.press(']'); ok(await p.evaluate(() => __map.ui.radiusPx) > r0, '] enlarges brush'); await p.keyboard.press('[');
 
   // ---- sprites: palette, ghost, scatter ----
-  await p.keyboard.press('s'); await frame(); ok(await p.locator('[data-kind]').count() === 32, 'sprite palette with 32 thumbnails');
-  ok(await p.locator('[data-kind=mountain] img').count() === 1, 'mountain sprite in palette');
+  await p.keyboard.press('s'); await frame(); ok(await p.evaluate(() => __map.SPRITES.length) === 214, 'manifest holds 214 sprites');
+  ok(await p.locator('#palette details').count() >= 10, 'sprite palette is grouped into collapsible sections');
+  await p.fill('[data-prop=sprite-search]', 'zauber'); await frame(); ok(await p.locator('[data-kind=laden_zaubershop]').count() === 1, 'palette search finds the wizard shop');
+  await p.fill('[data-prop=sprite-search]', 'mountain'); await frame(); ok(await p.locator('[data-kind=mountain] img').count() === 1, 'mountain sprite in palette');
   await p.click('[data-mode=scatter]'); ok(await p.evaluate(() => __map.ui.scatter), 'scatter mode via panel');
-  await p.click('[data-kind=crag]'); await stroke([[700, 440], [780, 500]]);
-  await p.click('[data-kind=pine]'); await stroke([[400, 300], [650, 290]]);
+  await kind('crag'); await stroke([[700, 440], [780, 500]]);
+  await kind('pine'); await stroke([[400, 300], [650, 290]]);
   const a = await S(); ok(a.s > 10, `scattered ${a.s} sprites`);
   await p.keyboard.press('x'); ok(!(await p.evaluate(() => __map.ui.scatter)), 'X toggles scatter off');
-  await p.click('[data-kind=castle]'); await click(500, 470); ok((await S()).s === a.s + 1, 'single click places a sprite');
-  await p.click('[data-kind=house]'); await click(560, 500);
+  await kind('castle'); await click(500, 470); ok((await S()).s === a.s + 1, 'single click places a sprite');
+  await kind('house'); await click(560, 500);
 
   // ---- select: hover, panel, handles, nudge, duplicate, delete ----
   await p.keyboard.press('v'); await p.mouse.move(...P(500, 470)); await p.waitForTimeout(80);
@@ -93,7 +102,7 @@ const P = (x, y) => [OX + x, OY + y];
   await p.keyboard.press('Escape'); ok(await p.evaluate(() => !__map.ui.sel), 'Esc deselects');
 
   // ---- eraser ----
-  await p.keyboard.press('s'); await p.click('[data-mode=scatter]'); await p.click('[data-kind=tree]'); await stroke([[250, 580], [450, 580]]); await p.keyboard.press('x');
+  await p.keyboard.press('s'); await p.click('[data-mode=scatter]'); await kind('tree'); await stroke([[250, 580], [450, 580]]); await p.keyboard.press('x');
   const before = (await S()).s; await p.keyboard.press('e'); await stroke([[240, 580], [460, 580]]);
   ok((await S()).s < before - 3, `eraser removed ${before - (await S()).s} sprites`);
   await p.keyboard.press('Control+z'); ok((await S()).s === before, 'eraser stroke is one undo step');
@@ -188,25 +197,52 @@ const P = (x, y) => [OX + x, OY + y];
 
   // =====================================================================================
   // ---- 32 sprites, all images load ----
-  ok(await p.evaluate(() => __map.SPRITES.length === 32 && __map.SPRITES.every(k => k.img.complete && k.img.naturalWidth > 0)), 'all 32 sprite images load');
+  ok(await p.evaluate(() => __map.SPRITES.length === 214 && __map.SPRITES.every(k => k.img.complete && k.img.naturalWidth > 0)), 'all 214 sprite images load');
   await p.click('[data-action=new]'); await frame();
   const dims = await p.evaluate(() => ({ w: __map.view.w, h: __map.view.h }));
   const at = (dx, dy) => [OX + dims.w / 2 + dx, OY + dims.h / 2 + dy];
   await p.evaluate(() => { __map.cam.x = 8192; __map.cam.y = 8192; __map.cam.zoom = 1; });
 
+  // ---- areas, city generator, map frame, template "vier Königreiche" ----
+  await p.click('[data-action=new]'); await frame();
+  await p.evaluate(() => { __map.cam.x = 8192; __map.cam.y = 8192; __map.cam.zoom = 0.5; __map.invalidate(); });
+  await p.evaluate(() => { for (let i = 0; i < 160; i++) __map.doc.terrain.paint(8192 + (i % 16 - 8) * 40, 8192 + (Math.floor(i / 16) - 5) * 40, 70, 1); });
+  await p.keyboard.press('l'); await p.click('[data-line=district]');
+  const lasso = [[-180, -120], [0, -170], [180, -110], [200, 80], [30, 170], [-170, 110]].map(([x, y]) => P(500 + x, 400 + y));
+  await p.mouse.move(...lasso[0]); await p.mouse.down(); for (const q of [...lasso.slice(1), lasso[0]]) await p.mouse.move(...q, { steps: 6 }); await p.mouse.up(); await frame();
+  const area = await p.evaluate(() => { const l = __map.doc.lines.find(l => l.type === 'district'); return l && { closed: !!l.closed, n: l.pts.length }; });
+  ok(area && area.closed && area.n >= 4, 'freehand lasso creates a closed city area');
+  ok(await p.locator('[data-action=city-generate]').count() === 1, 'selected city area offers the generator');
+  await p.selectOption('[data-prop=city-kind]', 'monarchie'); await p.selectOption('[data-prop=city-culture]', 'zwerge'); await p.click('[data-action=city-generate]'); await frame();
+  const city = await p.evaluate(() => { const k = __map.doc.sprites.map(s => s.kind); return { n: k.length, lines: __map.doc.lines.length, houses: k.filter(x => /^(wohn_|laden_|huette)/.test(x)).length, keep: k.some(x => ['zwergenfestung', 'zwergenhalle'].includes(x)), lbl: __map.doc.labels.length, hill: __map.doc.lines.some(l => l.type === 'hill') }; });
+  ok(city.houses >= 25 && city.keep && city.lines > 8 && city.lbl >= 1 && city.hill, `generator built a dwarven royal city: ${JSON.stringify(city)}`);
+  const cityBefore = await p.evaluate(() => JSON.stringify(__map.doc.sprites.map(s => [s.kind, Math.round(s.x), Math.round(s.y)])));
+  await p.click('[data-action=city-reroll]'); await frame();
+  ok(await p.evaluate(b => JSON.stringify(__map.doc.sprites.map(s => [s.kind, Math.round(s.x), Math.round(s.y)])) !== b, cityBefore), 'reroll produces a different city');
+  await p.keyboard.press('Control+z'); await frame(); ok(await p.evaluate(() => __map.doc.sprites.length) === 0 && await p.evaluate(() => __map.doc.lines.some(l => l.type === 'district')), 'reroll replaces the old city: one undo removes the generated city, the area stays');
+  await p.click('[data-action=frame]'); ok(await p.evaluate(() => !!__map.doc.frame), 'map frame can be added'); await p.fill('[data-prop=frame-title]', 'Testkarte');
+  ok(await p.evaluate(() => __map.doc.frame.title) === 'Testkarte', 'frame title editable');
+  const frameRt = await p.evaluate(() => { const j = __map.doc.serialize(); __map.doc.load(j); return !!__map.doc.frame && __map.doc.lines.some(l => l.closed); }); ok(frameRt, 'frame and closed areas survive save/load');
+  await p.evaluate(() => __map.loadTemplate('koenigreiche')); await p.waitForTimeout(800);
+  const kk = await p.evaluate(() => { const d = __map.doc, c = new Map(); for (const s of d.sprites) c.set(s.kind, (c.get(s.kind) || 0) + 1);
+    const cls = new Set(); for (const ch of d.terrain.chunks.values()) for (const v of ch.data) cls.add(v);
+    return { sprites: d.sprites.length, kinds: c.size, cls: [...cls].sort().join(''), firs: [...c].filter(([k]) => /^tanne/.test(k)).reduce((n, [, v]) => n + v, 0), tower: c.get('erzmagierturm') || 0, dragons: [...c].filter(([k]) => /^drache_|wyrmling/.test(k)).reduce((n, [, v]) => n + v, 0), huts: (c.get('huette1') || 0) + (c.get('huette2') || 0) + (c.get('huette3') || 0), houses: [...c.keys()].filter(k => /^wohn_/.test(k)).length, districts: d.lines.filter(l => l.type === 'district').length, frame: !!d.frame }; });
+  ok(kk.sprites > 5000 && kk.cls === '0123456' && kk.tower === 1 && kk.dragons >= 10 && kk.firs > 1500 && kk.huts >= 3 && kk.houses >= 20 && kk.districts >= 12 && kk.frame, 'template "Insel der vier Königreiche": ' + JSON.stringify(kk));
+  await p.click('[data-action=new]'); await frame();
+
   // ---- brush places matching sprites (one undo step) ----
   await p.evaluate(() => { __map.cam.zoom = 0.4; __map.ui.radiusPx = 60; });
   await p.keyboard.press('b'); await frame(); await p.click('[data-terrain="2"]');
-  ok(await p.locator('[data-prop=autofill]').count() === 1 && await p.locator('[data-biome]').count() === 4, 'brush panel offers autofill and 4 biomes');
+  ok(await p.locator('[data-prop=autofill]').count() === 1 && await p.locator('[data-forest]').count() === 3, 'brush panel offers autofill and 3 forest kinds');
   await p.click('[data-prop=autofill]'); ok(await p.evaluate(() => __map.ui.autofill), 'autofill switched on');
   await p.mouse.move(...at(-150, 0)); await p.mouse.down(); await p.mouse.move(...at(100, 0), { steps: 12 }); await p.mouse.up();
   const af = await p.evaluate(() => ({ n: __map.doc.sprites.length, kinds: [...new Set(__map.doc.sprites.map(s => s.kind))].sort().join(','), land: [...__map.doc.terrain.chunks.values()].reduce((n, ch) => n + ch.data.filter(v => v === 2).length, 0) }));
-  ok(af.n >= 15 && af.land > 0 && /^(bush,|pine,|tree,?)*/.test(af.kinds) && af.kinds.split(',').every(k => ['tree', 'pine', 'bush'].includes(k)), `forest brush placed ${af.n} sprites (${af.kinds})`);
+  ok(af.n >= 15 && af.land > 0 && af.kinds.split(',').every(k => /^(tanne|wald_|baum_|birke|bush|tree|pine|laerche)/.test(k)) && af.kinds.includes('tanne'), `forest brush placed ${af.n} sprites (${af.kinds})`);
   await p.keyboard.press('Control+z'); const af2 = await S(); ok(af2.s === 0 && af2.land === 0, 'one undo removes terrain and sprites together');
   await p.keyboard.press('Control+y'); const af3 = await S(); ok(af3.s === af.n && af3.land > 0, 'redo brings both back');
-  await p.click('[data-biome=wueste]'); await p.click('[data-terrain="1"]');
+  await p.click('[data-terrain="4"]');
   await p.mouse.move(...at(-150, 200)); await p.mouse.down(); await p.mouse.move(...at(100, 200), { steps: 12 }); await p.mouse.up();
-  const dk = await p.evaluate(() => [...new Set(__map.doc.sprites.slice(-40).map(s => s.kind))]); ok(dk.some(k => ['dune', 'cactus'].includes(k)), 'desert biome paints dunes and cacti: ' + dk);
+  const dk = await p.evaluate(() => [...new Set(__map.doc.sprites.slice(-40).map(s => s.kind))]); ok(dk.some(k => ['dune', 'cactus', 'palm', 'huegel_sand'].includes(k)), 'desert terrain paints dunes and cacti: ' + dk);
   await p.click('[data-prop=autofill]'); await p.click('[data-action=new]'); await frame();
   await p.evaluate(() => { __map.cam.x = 8192; __map.cam.y = 8192; __map.cam.zoom = 1; __map.ui.radiusPx = 40; });
 

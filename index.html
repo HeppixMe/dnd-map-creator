@@ -41,6 +41,13 @@
   #side input[type=text]:focus{outline:2px solid var(--accent);border-color:transparent}
   #side .note{color:var(--mute);font-size:12px;margin:8px 0 0}
   #side select{flex:1;min-width:0;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px;font:inherit}
+  .citybox{border:1px solid var(--accent2);background:#e0a93b14;border-radius:8px;padding:10px;margin:10px 0}
+  .citybox .row label{width:72px}
+  .citybox button[data-action=city-generate]{background:var(--accent2);color:#2a1d0a;font-weight:600;border-color:transparent}
+  #palette details{border:1px solid var(--line);border-radius:6px;margin:6px 0;background:#0000001a}
+  #palette summary{cursor:pointer;padding:6px 8px;font-weight:600;font-size:12px;color:var(--mute);user-select:none}
+  #palette details[open] summary{color:var(--text);border-bottom:1px solid var(--line)}
+  #palette details .grid{padding:6px}
   .chips{display:flex;flex-wrap:wrap;gap:6px}
   .chip{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel2);padding:5px 9px}
   .chip.on{border-color:var(--accent2);background:#4a3a1b;color:var(--text);font-weight:600}

@@ -1,15 +1,17 @@
 import { Doc, type Label, type Line, type ObjSnap } from './doc';
 import { History, type Entry } from './history';
-import { render, labelHalfSize, selBox, handlePositions, LINE_STYLE, visible, spreadLabels, type Cam, type Sel, type SelObj } from './render';
+import { render, labelHalfSize, selBox, handlePositions, visible, spreadLabels, type Cam, type Sel, type SelObj } from './render';
 import { saveAutosave, loadAutosave } from './store';
-import { BIOMES } from './biomes';
+import { fillFor } from './biomes';
+import { generateCity, cityName, type CityOpts } from './citygen';
+import { LINE_DEF, isArea, inPoly, distToSeg, thin, type Pt } from './lines';
 import { TEMPLATES } from './templates';
-import { SPRITES, spriteById, worldSize } from './sprites';
+import { SPRITES, spriteById, worldSize, hasSprite, onSpriteLoaded } from './sprites';
 import { recBytes, SEA_RGB, type StrokeRec } from './terrain';
 import { LABEL_LEVELS, type Tool, type UIState } from './types';
 import { createUI, toast } from './ui';
 
-type DragMode = 'pan' | 'paint' | 'scatter' | 'move' | 'vertex' | 'rotate' | 'scale' | 'erase' | 'marquee';
+type DragMode = 'pan' | 'paint' | 'scatter' | 'move' | 'vertex' | 'rotate' | 'scale' | 'erase' | 'marquee' | 'lasso';
 interface Drag { mode: DragMode; lx: number; ly: number; rec?: StrokeRec; before?: ObjSnap; seen?: Set<string>; add?: boolean; vi?: number; moved?: boolean; startDist?: number; startVal?: number }
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;
@@ -22,10 +24,11 @@ const cam: Cam = { x: 8192, y: 8192, zoom: 0.06 };
 const view = { w: 800, h: 600, left: 0, top: 0 };
 const ZOOM_MIN = 0.03, ZOOM_MAX = 12;
 const ui: UIState = {
-  tool: 'select', terrain: 1, radiusPx: 40, kind: 'pine', scatter: false, lineType: 'river', level: 'region',
+  tool: 'select', terrain: 1, radiusPx: 40, kind: 'tanne', scatter: false, lineType: 'river', level: 'region',
   sel: null, hover: null, draft: null, cursor: null, multi: [], marquee: null, density: 1,
   layers: { terrain: true, lines: true, sprites: true, labels: true }, lod: true,
-  locks: { terrain: false, lines: false, sprites: false, labels: false }, autofill: false, biome: 'mild',
+  locks: { terrain: false, lines: false, sprites: false, labels: false }, autofill: false, forest: 'nadel', spriteQuery: '',
+  city: { kind: 'monarchie', culture: 'mittel', density: 1, wall: true, seed: 1, name: '', replace: true },
 };
 
 // ---------- view helpers ----------
@@ -56,13 +59,13 @@ function stepAnim() {
 }
 
 // ---------- history, autosave ----------
-let saveTimer = 0, saveWarned = false, dirtySave = false;
+let saveTimer = 0, saveWarned = false, dirtySave = false, histSerial = 0;
 async function autosaveNow() {
   clearTimeout(saveTimer); if (!dirtySave) return; dirtySave = false;
   try { await saveAutosave(doc.serialize()); } catch { if (!saveWarned) { saveWarned = true; toast('Automatisches Sichern nicht möglich. Bitte speichere die Karte als Datei.'); } }
 }
 function markDirty() { dirtySave = true; clearTimeout(saveTimer); saveTimer = window.setTimeout(autosaveNow, 1200); }
-function pushHistory(e: Entry) { history.push(e); markDirty(); }
+function pushHistory(e: Entry) { history.push(e); histSerial++; markDirty(); }
 function commit(before: ObjSnap) {
   const after = doc.snap();
   pushHistory({ undo: () => { doc.restore(before); clearSel(); ui.hover = null; }, redo: () => { doc.restore(after); clearSel(); ui.hover = null; } });
@@ -74,8 +77,8 @@ function keyEdit(fn: () => void) {
   if (!pending) pending = { before: doc.snap(), timer: 0 };
   fn(); clearTimeout(pending.timer); pending.timer = window.setTimeout(flush, 600);
 }
-function undo() { flush(); ui.draft = null; if (history.undo()) markDirty(); }
-function redo() { flush(); ui.draft = null; if (history.redo()) markDirty(); }
+function undo() { flush(); ui.draft = null; genSerial = -1; if (history.undo()) markDirty(); }
+function redo() { flush(); ui.draft = null; genSerial = -1; if (history.redo()) markDirty(); }
 
 // ---------- files ----------
 function download(blob: Blob, name: string) {
@@ -89,6 +92,7 @@ function contentBounds() {
   for (const s of doc.sprites) { const { w, h } = worldSize(spriteById(s.kind), s.scale); add(s.x, s.y, Math.max(w, h) / 2); }
   for (const l of doc.lines) for (const p of l.pts) add(p[0], p[1]);
   for (const l of doc.labels) { const { hw, hh } = labelHalfSize(ctx, l); add(l.x - hw, l.y - hh); add(l.x + hw, l.y + hh); }
+  if (doc.frame) { const f = doc.frame, m = Math.max(34, 0.022 * Math.min(f.x1 - f.x0, f.y1 - f.y0)) * 4.2; add(f.x0 - m, f.y0 - m); add(f.x1 + m, f.y1 + m); }
   return x0 === Infinity ? null : { x0, y0, x1, y1 };
 }
 /** Whole-map export: every object is drawn (zoom ranges ignored) and the image is as large as is practical. */
@@ -168,7 +172,9 @@ function scatter(wx: number, wy: number) {
 function finishLine() {
   const d = ui.draft; ui.draft = null;
   if (!d || d.pts.length < 2) return;
-  const before = doc.snap(); doc.lines.push({ id: doc.id(), type: d.type, pts: d.pts }); commit(before);
+  const area = isArea(d.type); if (area && d.pts.length < 3) { toast('Eine Fläche braucht mindestens drei Punkte. Ziehe mit gedrückter Maustaste, um sie frei zu zeichnen.'); return; }
+  const before = doc.snap(); const l: Line = { id: doc.id(), type: d.type, pts: d.pts, ...(area ? { closed: true } : {}) }; doc.lines.push(l); commit(before);
+  if (area) { setTool('select'); ui.sel = { type: 'line', obj: l }; }
 }
 function addLabel(wx: number, wy: number) {
   const lv = LABEL_LEVELS[ui.level], before = doc.snap();
@@ -248,8 +254,12 @@ function segDist(px: number, py: number, a: [number, number], b: [number, number
   const t = l2 ? Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / l2)) : 0;
   return Math.hypot(px - (a[0] + t * dx), py - (a[1] + t * dy));
 }
-function lineDist(l: Line, px: number, py: number) { let m = Infinity; for (let i = 0; i + 1 < l.pts.length; i++) m = Math.min(m, segDist(px, py, l.pts[i], l.pts[i + 1])); return m; }
-const lineShown = (l: Line) => ui.layers.lines && (!ui.lod || cam.zoom >= LINE_STYLE[l.type].minZoom);
+function lineDist(l: Line, px: number, py: number) {
+  let m = Infinity; for (let i = 0; i + 1 < l.pts.length; i++) m = Math.min(m, segDist(px, py, l.pts[i], l.pts[i + 1]));
+  if (l.closed && l.pts.length > 2) m = Math.min(m, segDist(px, py, l.pts[l.pts.length - 1], l.pts[0]));
+  return m;
+}
+const lineShown = (l: Line) => ui.layers.lines && (!ui.lod || cam.zoom >= LINE_DEF[l.type].minZoom);
 function hitSprite(wx: number, wy: number) {
   if (!ui.layers.sprites || ui.locks.sprites) return null;
   for (let i = doc.sprites.length - 1; i >= 0; i--) {
@@ -274,7 +284,7 @@ function hitLine(wx: number, wy: number) {
   for (const l of doc.lines) {
     if (l.locked || !lineShown(l)) continue;
     const d = lineDist(l, wx, wy);
-    if (d <= Math.max(LINE_STYLE[l.type].w / 2, 8 * touchScale / cam.zoom) && d < bd) { best = l; bd = d; }
+    if (d <= Math.max(LINE_DEF[l.type].w / 2, 8 * touchScale / cam.zoom) && d < bd) { best = l; bd = d; }
   }
   return best;
 }
@@ -298,16 +308,24 @@ function eraseAt(wx: number, wy: number) {
   return removed > 0;
 }
 
-/** "Sprites mitmalen": places the biome's sprites on a jittered grid inside the brush circle, each grid cell at most once per stroke. */
+/** "Sprites mitmalen": places the terrain's sprites on a jittered grid inside the brush circle, each grid cell at most once per stroke.
+ *  Forests get dense, pointed firs by default plus a far-view cluster sprite, so the forest is also visible when zoomed far out. */
 function autofillAt(wx: number, wy: number, seen: Set<string>) {
-  const f = BIOMES[ui.biome]?.fill[ui.terrain]; if (!f || ui.locks.sprites) return;
-  const r = ui.radiusPx / cam.zoom, sp = Math.max(f.spacing, r / 18);
-  for (let gy = Math.floor((wy - r) / sp); gy <= Math.floor((wy + r) / sp); gy++) for (let gx = Math.floor((wx - r) / sp); gx <= Math.floor((wx + r) / sp); gx++) {
-    const key = `${sp}:${gx},${gy}`, px = (gx + 0.5 + (Math.random() - 0.5) * 0.8) * sp, py = (gy + 0.5 + (Math.random() - 0.5) * 0.8) * sp;
-    if (seen.has(key) || Math.hypot(px - wx, py - wy) > r * 0.9) continue;
-    seen.add(key);
-    doc.sprites.push({ id: doc.id(), kind: f.kinds[Math.floor(Math.random() * f.kinds.length)], x: px, y: py, rot: (Math.random() - 0.5) * 0.3, scale: 0.8 + Math.random() * 0.4 });
-  }
+  const f = fillFor(ui.terrain, ui.forest); if (!f || ui.locks.sprites) return;
+  const r = ui.radiusPx / cam.zoom;
+  const lay = (kinds: string[], spacing: number, tag: string, jitter: number, s0: number, s1: number) => {
+    const list = kinds.filter(hasSprite); if (!list.length) return;
+    const sp = Math.max(spacing, r / 26);
+    for (let gy = Math.floor((wy - r) / sp); gy <= Math.floor((wy + r) / sp); gy++) for (let gx = Math.floor((wx - r) / sp); gx <= Math.floor((wx + r) / sp); gx++) {
+      const key = `${tag}${sp}:${gx},${gy}`, px = (gx + 0.5 + (Math.random() - 0.5) * jitter) * sp, py = (gy + 0.5 + (Math.random() - 0.5) * jitter) * sp;
+      if (seen.has(key) || Math.hypot(px - wx, py - wy) > r * 0.9) continue;
+      seen.add(key);
+      if (doc.terrain.get(Math.floor(px / 4), Math.floor(py / 4)) !== ui.terrain) continue;       // only on cells of the painted terrain
+      doc.sprites.push({ id: doc.id(), kind: list[Math.floor(Math.random() * list.length)], x: px, y: py, rot: (Math.random() - 0.5) * 0.14, scale: s0 + Math.random() * (s1 - s0) });
+    }
+  };
+  lay(f.kinds, f.spacing, 'n', 0.85, 0.85, 1.2);
+  if (f.far) lay(f.far.kinds, f.far.spacing, 'f', 0.7, 0.85, 1.15);
 }
 
 // ---------- pointer input ----------
@@ -352,6 +370,7 @@ canvas.addEventListener('pointerdown', e => {
       if (!ui.draft) ui.draft = { type: ui.lineType, pts: [] };
       const last = ui.draft.pts[ui.draft.pts.length - 1];
       if (!last || Math.hypot(last[0] - w.x, last[1] - w.y) * cam.zoom >= 4) ui.draft.pts.push([w.x, w.y]);
+      if (isArea(ui.draft.type) && ui.draft.pts.length <= 1) drag = { mode: 'lasso', moved: false, ...base };     // dragging draws a freehand outline
       break;
     }
     case 'label': if (!layerLocked('labels')) addLabel(w.x, w.y); break;
@@ -398,6 +417,11 @@ canvas.addEventListener('pointermove', e => {
     if (Math.hypot(e.clientX - drag.lx, e.clientY - drag.ly) < ui.radiusPx * 0.6) return;
     scatter(w.x, w.y);
   } else if (drag.mode === 'erase') { if (eraseAt(w.x, w.y)) drag.moved = true; }
+  else if (drag.mode === 'lasso' && ui.draft) {
+    const last = ui.draft.pts[ui.draft.pts.length - 1];
+    if (!last || Math.hypot(last[0] - w.x, last[1] - w.y) * cam.zoom >= 12) { ui.draft.pts.push([w.x, w.y]); drag.moved = true; }
+    drag.lx = e.clientX; drag.ly = e.clientY; return;
+  }
   else if (drag.mode === 'marquee' && ui.marquee) { ui.marquee.x1 = w.x; ui.marquee.y1 = w.y; return; }
   else if (drag.mode === 'move') { moveObjs(selected(), dx, dy); drag.moved = true; }
   else if (drag.mode === 'vertex' && ui.sel?.type === 'line' && drag.vi !== undefined) { ui.sel.obj.pts[drag.vi] = [w.x, w.y]; drag.moved = true; }
@@ -436,6 +460,7 @@ function endDrag() {
     } else pushHistory({ undo: () => doc.terrain.applyRec(rec, false), redo: () => doc.terrain.applyRec(rec, true), bytes: recBytes(rec) });
   }
   else if (d.mode === 'scatter' && d.before) commit(d.before);
+  else if (d.mode === 'lasso') { if (d.moved && ui.draft && ui.draft.pts.length >= 4) finishLine(); }
   else if (d.mode === 'marquee' && ui.marquee) {
     const m = ui.marquee, x0 = Math.min(m.x0, m.x1), x1 = Math.max(m.x0, m.x1), y0 = Math.min(m.y0, m.y1), y1 = Math.max(m.y0, m.y1);
     ui.marquee = null;
@@ -462,8 +487,9 @@ canvas.addEventListener('dblclick', e => {
   if (ui.sel.type === 'label') uiApi.requestTextFocus();
   else if (ui.sel.type === 'line') {
     const pts = ui.sel.obj.pts, vi = pts.findIndex(p => Math.hypot(p[0] - w.x, p[1] - w.y) <= 9 / cam.zoom), b = doc.snap();
-    if (vi >= 0) { if (pts.length > 2) { pts.splice(vi, 1); commit(b); } return; }
+    if (vi >= 0) { if (pts.length > (ui.sel.obj.closed ? 3 : 2)) { pts.splice(vi, 1); commit(b); } return; }
     for (let i = 0; i + 1 < pts.length; i++) if (segDist(w.x, w.y, pts[i], pts[i + 1]) <= 8 / cam.zoom) { pts.splice(i + 1, 0, [w.x, w.y]); commit(b); return; }
+    if (ui.sel.obj.closed && segDist(w.x, w.y, pts[pts.length - 1], pts[0]) <= 8 / cam.zoom) { pts.push([w.x, w.y]); commit(b); return; }
   }
 });
 
@@ -515,24 +541,70 @@ addEventListener('blur', () => { spaceDown = false; });
 addEventListener('pagehide', () => { flush(); void autosaveNow(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { flush(); void autosaveNow(); } });
 
+// ---------- map frame ----------
+let lastTitle = '';
+function toggleFrame() {
+  if (doc.frame) { mutate(() => { doc.frame = null; }); return; }
+  const b = contentBounds(); if (!b) { toast('Male zuerst etwas auf die Karte, dann passt der Rahmen darum.'); return; }
+  const pad = Math.max(120, 0.06 * Math.max(b.x1 - b.x0, b.y1 - b.y0));
+  mutate(() => { doc.frame = { x0: b.x0 - pad, y0: b.y0 - pad, x1: b.x1 + pad, y1: b.y1 + pad, title: lastTitle }; });
+  animateTo(fitCam(), 400);
+}
+function setFrameTitle(t: string) { lastTitle = t; if (doc.frame) keyEdit(() => { doc.frame!.title = t; }); }
+
+// ---------- city generator ----------
+let genSerial = -1, genBefore: ObjSnap | null = null;
+const canReroll = () => genSerial === histSerial && !!genBefore;
+function generateFor(l: Line, reroll = false) {
+  if (l.type !== 'district') return;
+  flush();
+  if (reroll && canReroll()) { history.undo(); histSerial--; }
+  if (layerLocked('sprites') || layerLocked('lines')) return;
+  const district = doc.lines.find(x => x.id === l.id); if (!district) return;
+  const before = doc.snap(); genBefore = before;
+  const res = generateCity(doc, district, { ...ui.city });
+  commit(before); genSerial = histSerial; clearSel(); ui.sel = { type: 'line', obj: district }; ui.hover = null;
+  toast(res.note ? res.note : `${res.name}: ${res.houses} Häuser, ${res.shops} Läden, ${res.streets} Straßen erzeugt. "Neu würfeln" probiert eine andere Anordnung.`, 5000);
+}
+function rerollCity() { const l = ui.sel?.type === 'line' ? ui.sel.obj : null; if (!l) return; ui.city.seed = (ui.city.seed * 1103515245 + 12345) % 2147483647; ui.city.name = ''; generateFor(l, true); }
+function newSeed() { ui.city.seed = 1 + Math.floor(Math.random() * 1e6); }
+
 // ---------- UI + frame loop ----------
 const uiApi = createUI({
   ui, doc, canUndo: () => history.canUndo, canRedo: () => history.canRedo, zoom: () => cam.zoom,
   setTool, undo, redo, save, open: () => fileIn.click(), newMap, exportPng, zoomBy, zoomTo, fit, keyEdit, deleteSel, duplicateSel,
   groupSel, ungroupSel, lockSel, unlockAll, lockedCount, selected, loadTemplate,
+  toggleFrame, setFrameTitle, hasFrame: () => !!doc.frame, frameTitle: () => doc.frame?.title ?? lastTitle,
+  generateCity: () => { const l = ui.sel?.type === 'line' ? ui.sel.obj : null; if (l) generateFor(l); }, rerollCity, canReroll, newSeed,
 });
 
+// Drawing is skipped while nothing changes (saves CPU and battery, e.g. on a Raspberry Pi): any input event, an animation, pending terrain
+// chunks or a changed state signature trigger a redraw.
+let needsRender = true, lastSig = '';
+const invalidate = () => { needsRender = true; };
+for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown', 'keyup', 'click', 'input', 'change', 'dblclick'] as const) addEventListener(ev, invalidate, { capture: true, passive: true });
+addEventListener('resize', invalidate); onSpriteLoaded(invalidate);
+function stateSig() {
+  const sel = ui.sel ? ui.sel.type + ui.sel.obj.id : '';
+  return [cam.x, cam.y, cam.zoom, doc.sprites.length, doc.lines.length, doc.labels.length, ui.tool, ui.kind, ui.terrain, ui.radiusPx, ui.scatter, ui.lod, Object.values(ui.layers).join(), sel, ui.multi.length, ui.draft?.pts.length ?? -1, doc.frame ? 1 : 0, view.w, view.h].join('|');
+}
+
 function frame() {
-  stepAnim();
-  const t = effectiveTool();
-  render(ctx, doc, cam, view.w, view.h, dpr(), {
-    showAll: !ui.lod, layers: ui.layers,
-    ov: {
-      sel: ui.sel, multi: ui.multi, marquee: ui.marquee, hover: t === 'select' ? ui.hover : null, draft: ui.draft, cursor: ui.cursor,
-      ghost: t === 'sprite' && !ui.scatter && ui.cursor ? { kind: ui.kind, x: ui.cursor[0], y: ui.cursor[1] } : null,
-      ring: (t === 'brush' || t === 'erase' || (t === 'sprite' && ui.scatter)) && ui.cursor ? ui.radiusPx : null,
-    },
-  });
+  stepAnim(); if (anim) needsRender = true;
+  const sig = stateSig(); if (sig !== lastSig) { lastSig = sig; needsRender = true; }
+  if (needsRender) {
+    needsRender = false;
+    const t = effectiveTool();
+    const pending = render(ctx, doc, cam, view.w, view.h, dpr(), {
+      showAll: !ui.lod, layers: ui.layers,
+      ov: {
+        sel: ui.sel, multi: ui.multi, marquee: ui.marquee, hover: t === 'select' ? ui.hover : null, draft: ui.draft, cursor: ui.cursor,
+        ghost: t === 'sprite' && !ui.scatter && ui.cursor ? { kind: ui.kind, x: ui.cursor[0], y: ui.cursor[1] } : null,
+        ring: (t === 'brush' || t === 'erase' || (t === 'sprite' && ui.scatter)) && ui.cursor ? ui.radiusPx : null,
+      },
+    });
+    if (pending) needsRender = true;
+  }
   uiApi.sync();
   requestAnimationFrame(frame);
 }
@@ -550,7 +622,7 @@ requestAnimationFrame(frame);
 })();
 
 (window as any).__map = {
-  doc, cam, ui, history, view, setTool, undo, redo, flush, renderWhole, SPRITES, SEA: SEA_RGB, loadTemplate, selectAll, groupSel, lockSel, unlockAll, TEMPLATES, ready: () => ready,
+  invalidate, doc, cam, ui, generateFor, toggleFrame, setFrameTitle, rerollCity, histSerialOf: () => histSerial, history, view, setTool, undo, redo, flush, renderWhole, SPRITES, SEA: SEA_RGB, loadTemplate, selectAll, groupSel, lockSel, unlockAll, TEMPLATES, ready: () => ready,
   /** screen (client) positions of the rotate and scale handles of the selection, for tests */
   handles() {
     const b = selBox(ctx, ui.sel); if (!b) return null;

@@ -191,10 +191,10 @@ export class Terrain {
    * pxPerCell = device pixels one cell covers at the current zoom; picks the render quality.
    * budgetMs limits re-rendering per call (interactive use); chunks left over are drawn stale and caught up next frame.
    */
-  draw(ctx: CanvasRenderingContext2D, v: { x0: number; y0: number; x1: number; y1: number }, pxPerCell: number, budgetMs = Infinity): boolean {
+  draw(ctx: CanvasRenderingContext2D, v: { x0: number; y0: number; x1: number; y1: number }, pxPerCell: number, budgetMs = Infinity, pixel = false): boolean {
     let pending = false;
-    const need = pxPerCell <= 1 ? 1 : pxPerCell <= 2 ? 2 : 3, t0 = performance.now();
-    ctx.imageSmoothingEnabled = true;
+    const need = pixel ? 3 : pxPerCell <= 1 ? 1 : pxPerCell <= 2 ? 2 : 3, t0 = performance.now();   // pixel look: always ~1.3 world units per pixel, drawn without smoothing
+    ctx.imageSmoothingEnabled = !pixel;
     for (const [k, ch] of this.chunks) {
       const [cx, cy] = k.split(',').map(Number), wx = cx * CHUNK_WORLD, wy = cy * CHUNK_WORLD;
       if (wx > v.x1 || wy > v.y1 || wx + CHUNK_WORLD < v.x0 || wy + CHUNK_WORLD < v.y0) continue;

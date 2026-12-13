@@ -3,6 +3,7 @@ import { LINE_DEF, centroid, isArea, smoothClosed, type Pt } from './lines';
 import { bitmap, spriteById, worldSize } from './sprites';
 import { CELL, SEA_RGB } from './terrain';
 import type { Layers } from './types';
+import { look } from './look';
 
 export type SelObj = { type: 'sprite'; obj: Sprite } | { type: 'line'; obj: Line } | { type: 'label'; obj: Label };
 export type Sel = SelObj | null;
@@ -253,6 +254,13 @@ const local = (b: Box, lx: number, ly: number): [number, number] => [b.x + lx * 
 /** World positions of the rotate handle (above the box) and the scale handle (bottom-right corner). */
 export function handlePositions(b: Box, z: number) { return { rotate: local(b, 0, -(b.hh + 26 / z)), scale: local(b, b.hw, b.hh), top: local(b, 0, -b.hh) }; }
 
+let lineBuf: HTMLCanvasElement | null = null;
+function drawLines(ctx: CanvasRenderingContext2D, doc: Doc, z: number, showAll: boolean) {
+  const byType = new Map<string, Line[]>();
+  for (const l of doc.lines) { if (!LINE_DEF[l.type] || !(showAll || z >= LINE_DEF[l.type].minZoom)) continue; (byType.get(l.type) ?? byType.set(l.type, []).get(l.type)!).push(l); }
+  for (const t of LINE_ORDER) for (const l of byType.get(t) ?? []) drawLine(ctx, l, z);
+}
+
 /** Options: ov = editor overlays (omitted for exports), showAll = ignore zoom ranges, layers = visibility toggles. */
 export interface RenderOpts { ov?: Overlay; showAll?: boolean; layers?: Layers; labelOffsets?: Map<Label, [number, number]> }
 export function render(ctx: CanvasRenderingContext2D, doc: Doc, cam: Cam, W: number, H: number, dpr: number, opts: RenderOpts = {}): boolean {
@@ -263,12 +271,19 @@ export function render(ctx: CanvasRenderingContext2D, doc: Doc, cam: Cam, W: num
   ctx.setTransform(z * dpr, 0, 0, z * dpr, (W / 2 - cam.x * z) * dpr, (H / 2 - cam.y * z) * dpr);
   const x0 = cam.x - W / 2 / z, y0 = cam.y - H / 2 / z, x1 = cam.x + W / 2 / z, y1 = cam.y + H / 2 / z;
   let pending = false;
-  if (layers.terrain) pending = doc.terrain.draw(ctx, { x0, y0, x1, y1 }, z * dpr * CELL, ov ? 10 : Infinity);
+  if (layers.terrain) pending = doc.terrain.draw(ctx, { x0, y0, x1, y1 }, z * dpr * CELL, ov ? 10 : Infinity, look.pixel);
 
   if (layers.lines) {
-    const byType = new Map<string, Line[]>();
-    for (const l of doc.lines) { if (!LINE_DEF[l.type] || !(showAll || z >= LINE_DEF[l.type].minZoom)) continue; (byType.get(l.type) ?? byType.set(l.type, []).get(l.type)!).push(l); }
-    for (const t of LINE_ORDER) for (const l of byType.get(t) ?? []) drawLine(ctx, l, z);
+    const pxs = look.pixel ? look.artPx * z * dpr : 0;               // device pixels per art pixel
+    if (pxs > 1.6) {                                                  // pixel look: draw the lines small, then blow them up without smoothing
+      const bw = Math.ceil(W * dpr / pxs) + 2, bh = Math.ceil(H * dpr / pxs) + 2;
+      if (!lineBuf) lineBuf = document.createElement('canvas');
+      if (lineBuf.width !== bw || lineBuf.height !== bh) { lineBuf.width = bw; lineBuf.height = bh; } else lineBuf.getContext('2d')!.clearRect(0, 0, bw, bh);
+      const b = lineBuf.getContext('2d')!, k = z * dpr / pxs;
+      b.setTransform(k, 0, 0, k, (W / 2 - cam.x * z) * dpr / pxs, (H / 2 - cam.y * z) * dpr / pxs); b.setLineDash([]);
+      drawLines(b, doc, k, showAll);
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false; ctx.drawImage(lineBuf, 0, 0, bw * pxs, bh * pxs); ctx.restore();
+    } else drawLines(ctx, doc, z, showAll);
   }
 
   const vis = !layers.sprites ? [] : doc.sprites.filter(s => {
@@ -276,11 +291,13 @@ export function render(ctx: CanvasRenderingContext2D, doc: Doc, cam: Cam, W: num
     const m = Math.max(k.w, k.h) * k.k * s.scale;
     return s.x > x0 - m && s.x < x1 + m && s.y > y0 - m && s.y < y1 + m;
   }).sort((a, b) => a.y - b.y);
+  ctx.imageSmoothingEnabled = !look.pixel;
   for (const s of vis) {
     const k = spriteById(s.kind), { w, h } = worldSize(k, s.scale);
     if (!k.img.complete || !k.img.naturalWidth) continue;
     ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot); ctx.drawImage(bitmap(k, w * z * dpr), -w / 2, -h / 2, w, h); ctx.restore();
   }
+  ctx.imageSmoothingEnabled = true;
   if (doc.frame && layers.terrain) drawFrame(ctx, doc.frame, z, { x0, y0, x1, y1 });
   if (layers.labels) for (const l of doc.labels) if (vis_(l.minZoom, l.maxZoom)) {
     const off = labelOffsets?.get(l); drawLabel(ctx, off ? { ...l, x: l.x + off[0], y: l.y + off[1] } : l);
@@ -290,7 +307,7 @@ export function render(ctx: CanvasRenderingContext2D, doc: Doc, cam: Cam, W: num
   // ---- editor overlays ----
   if (ov.ghost) {
     const k = spriteById(ov.ghost.kind), { w, h } = worldSize(k, 1);
-    if (k.img.complete && k.img.naturalWidth) { ctx.globalAlpha = 0.55; ctx.drawImage(k.img, ov.ghost.x - w / 2, ov.ghost.y - h / 2, w, h); ctx.globalAlpha = 1; }
+    if (k.img.complete && k.img.naturalWidth) { ctx.globalAlpha = 0.55; ctx.imageSmoothingEnabled = !look.pixel; ctx.drawImage(k.img, ov.ghost.x - w / 2, ov.ghost.y - h / 2, w, h); ctx.globalAlpha = 1; }
   }
   const outline = (sel: Sel, color: string, width: number, dashed: boolean) => {
     if (!sel) return; ctx.lineWidth = width / z; ctx.strokeStyle = color; ctx.setLineDash(dashed ? [6 / z, 4 / z] : []);

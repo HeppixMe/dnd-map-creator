@@ -4,7 +4,7 @@ Run: python3 -I tools/make_sprites.py   (writes public/sprites/*.svg)"""
 import os, itertools
 
 INK = '#3a2a1d'
-OUT = os.path.join(os.path.dirname(__file__), '..', 'public', 'sprites')
+OUT = os.path.join(os.path.dirname(__file__), '_svg')     # vector sources; build_sprites.sh turns them into pixel-art PNGs in public/sprites
 _ids = itertools.count(1)
 
 def shape(d, fill, shade='', sw=3, extra_stroke=''):

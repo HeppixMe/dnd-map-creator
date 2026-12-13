@@ -7,6 +7,8 @@ import { CELL } from './terrain';
 import { distToSeg, inPoly, type Pt } from './lines';
 
 const C = 8192;
+/** Whole-map zoom: every position, brush radius, sprite and label size is multiplied by S (the island is S times as big). Cities and villages are additionally enlarged in `cities` below. */
+const S = 1.6;
 const TAU = Math.PI * 2;
 type R = () => number;
 function rng(seed: number): R { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
@@ -27,13 +29,13 @@ const noise = (x: number, y: number) => (Math.sin(x / 170 + Math.sin(y / 260) * 
 
 export function vierKoenigreiche(doc: Doc) {
   const rnd = rng(20260101), cx = C, cy = C;
-  const X = (x: number) => cx + x, Y = (y: number) => cy + y;
+  const X = (x: number) => cx + x * S, Y = (y: number) => cy + y * S;
   const cls = (x: number, y: number) => doc.terrain.get(Math.floor(X(x) / CELL), Math.floor(Y(y) / CELL));
-  const add = (kind: string, x: number, y: number, scale = 1, rot = 0) => doc.sprites.push({ id: doc.id(), kind, x: X(x), y: Y(y), rot, scale });
+  const add = (kind: string, x: number, y: number, scale = 1, rot = 0) => doc.sprites.push({ id: doc.id(), kind, x: X(x), y: Y(y), rot, scale: scale * S });
   const line = (type: string, pts: Pt[], closed = false) => { const l = { id: doc.id(), type, pts: pts.map(p => [X(p[0]), Y(p[1])] as Pt), ...(closed ? { closed: true } : {}) }; doc.lines.push(l); return l; };
   const label = (text: string, x: number, y: number, level: 'kontinent' | 'region' | 'ort', size?: number, rot = 0) => {
     const lv = { kontinent: { size: 300, minZoom: 0, maxZoom: 0.25 }, region: { size: 100, minZoom: 0.1, maxZoom: 1.2 }, ort: { size: 30, minZoom: 0.5, maxZoom: 99 } }[level];
-    doc.labels.push({ id: doc.id(), text, x: X(x), y: Y(y), size: size ?? lv.size, rot, minZoom: lv.minZoom, maxZoom: lv.maxZoom });
+    doc.labels.push({ id: doc.id(), text, x: X(x), y: Y(y), size: (size ?? lv.size) * S, rot, minZoom: lv.minZoom, maxZoom: lv.maxZoom });
   };
   const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
 
@@ -51,14 +53,14 @@ export function vierKoenigreiche(doc: Doc) {
       else c = n > -0.4 ? 2 : 1;
     } else if (lakeD > 1.45 && n > 0.2) c = 2;                 // a few groves near the lake
     if (d > 0.93 && reg === 'N') c = 5;
-    doc.terrain.paint(X(jx), Y(jy), 112, c);
+    doc.terrain.paint(X(jx), Y(jy), 112 * S, c);
   }
   // swamp in the south-east where the river reaches the sea, green valleys around the capitals
-  for (let i = 0; i < 26; i++) { const a = rnd() * TAU, d = Math.sqrt(rnd()); doc.terrain.paint(X(980 + Math.cos(a) * d * 330), Y(1030 + Math.sin(a) * d * 230), 70 + rnd() * 60, 6); }
-  for (const [x, y] of [[-1230, -60], [1240, 40]] as Pt[]) for (let i = 0; i < 12; i++) { const a = rnd() * TAU, d = Math.sqrt(rnd()); doc.terrain.paint(X(x + Math.cos(a) * d * 300), Y(y + Math.sin(a) * d * 300), 70 + rnd() * 40, 1); }
+  for (let i = 0; i < 26; i++) { const a = rnd() * TAU, d = Math.sqrt(rnd()); doc.terrain.paint(X(980 + Math.cos(a) * d * 330), Y(1030 + Math.sin(a) * d * 230), (70 + rnd() * 60) * S, 6); }
+  for (const [x, y] of [[-1230, -60], [1240, 40]] as Pt[]) for (let i = 0; i < 12; i++) { const a = rnd() * TAU, d = Math.sqrt(rnd()); doc.terrain.paint(X(x + Math.cos(a) * d * 300), Y(y + Math.sin(a) * d * 300), (70 + rnd() * 40) * S, 1); }
   // the lake (sea class) with an islet in the middle
-  for (let y = -LAKE_RY * 1.2; y <= LAKE_RY * 1.2; y += 40) for (let x = -LAKE_RX * 1.2; x <= LAKE_RX * 1.2; x += 40) if (inLake(x, y, 1)) doc.terrain.paint(X(x), Y(y), 60, 0);
-  doc.terrain.paint(X(0), Y(0), 105, 1);
+  for (let y = -LAKE_RY * 1.2; y <= LAKE_RY * 1.2; y += 40) for (let x = -LAKE_RX * 1.2; x <= LAKE_RX * 1.2; x += 40) if (inLake(x, y, 1)) doc.terrain.paint(X(x), Y(y), 60 * S, 0);
+  doc.terrain.paint(X(0), Y(0), 125 * S, 1);
 
   // ================= rivers, roads, borders =================
   const meander = (pts: Pt[], amp: number, per = 70): Pt[] => {
@@ -86,22 +88,22 @@ export function vierKoenigreiche(doc: Doc) {
   const ang = { E: 0, S: Math.PI / 2, W: Math.PI, N: -Math.PI / 2 };
   const ring = (a: number): Pt => [Math.cos(a) * 660, Math.sin(a) * 570];
   const arc = (a0: number, a1: number): Pt[] => { const out: Pt[] = []; const n = 14; for (let i = 0; i <= n; i++) out.push(ring(a0 + (a1 - a0) * i / n)); return out; };
-  const caps: Record<Region, Pt> = { W: [-1230, -60], E: [1240, 40], N: [40, -960], S: [-30, 950] };
+  const caps: Record<Region, Pt> = { W: [-1240, -60], E: [1250, 40], N: [40, -1040], S: [-30, 1040] };
   road('cobble', [...arc(0, TAU), ring(0)], 6);                                          // ring road around the lake
-  for (const r of ['W', 'E', 'N', 'S'] as Region[]) { const c = caps[r], a = ang[r]; road('road', [ring(a), [(ring(a)[0] + c[0]) / 2, (ring(a)[1] + c[1]) / 2], [c[0] - Math.cos(a) * 280, c[1] - Math.sin(a) * 280]]); }
+  for (const r of ['W', 'E', 'N', 'S'] as Region[]) { const c = caps[r], a = ang[r]; road('road', [ring(a), [(ring(a)[0] + c[0]) / 2, (ring(a)[1] + c[1]) / 2], [c[0] - Math.cos(a) * 330, c[1] - Math.sin(a) * 330]]); }
   road('cobble', [[300, 270], [430, 380], ring(0.8)]);                                   // lake port
   const villages: { p: Pt; culture: CityOpts['culture']; name: string }[] = [
-    { p: [-1560, 420], culture: 'zwerge', name: 'Eisenbruch' }, { p: [-930, -460], culture: 'zwerge', name: 'Steinfurt-Dûm' },
-    { p: [1560, -330], culture: 'wueste', name: 'Sandnest' }, { p: [1010, 430], culture: 'wueste', name: 'Oase Bahar' },
-    { p: [-500, -1150], culture: 'nord', name: 'Rimvik' }, { p: [690, -820], culture: 'nord', name: 'Hjalfjord' },
-    { p: [-650, 780], culture: 'elfen', name: 'Ilumen' }, { p: [560, 1120], culture: 'elfen', name: 'Thal-Aris' },
+    { p: [-1580, 430], culture: 'zwerge', name: 'Eisenbruch' }, { p: [-940, -500], culture: 'zwerge', name: 'Steinfurt-Dûm' },
+    { p: [1620, -420], culture: 'wueste', name: 'Sandnest' }, { p: [1010, 570], culture: 'wueste', name: 'Oase Bahar' },
+    { p: [-570, -1190], culture: 'nord', name: 'Rimvik' }, { p: [700, -840], culture: 'nord', name: 'Hjalfjord' },
+    { p: [-660, 800], culture: 'elfen', name: 'Ilumen' }, { p: [570, 1130], culture: 'elfen', name: 'Thal-Aris' },
   ];
   for (const v of villages) {                                                            // every village gets a dirt road to the nearest ring-road spoke
     const rg = ring(Math.atan2(v.p[1], v.p[0]));
     road('dirt', [v.p, [(v.p[0] + rg[0]) / 2 + (rnd() - .5) * 60, (v.p[1] + rg[1]) / 2 + (rnd() - .5) * 60], rg], 24);
   }
-  road('path', [[-1560, 420], [-1400, 300], [-1230, -60]], 20); road('path', [[1560, -330], [1400, -100], [1240, 40]], 20);
-  road('dirt', [[-500, -1150], [-300, -1060], [40, -960]], 18); road('dirt', [[-650, 780], [-400, 880], [-30, 950]], 18);
+  road('path', [[-1580, 430], [-1420, 300], [-1240, -60]], 20); road('path', [[1620, -420], [1420, -150], [1250, 40]], 20);
+  road('dirt', [[-570, -1190], [-300, -1110], [40, -1040]], 18); road('dirt', [[-660, 800], [-400, 930], [-30, 1040]], 18);
 
   // four borders from the lake belt to the coast, along the diagonals
   for (const a of [Math.PI / 4, 3 * Math.PI / 4, 5 * Math.PI / 4, 7 * Math.PI / 4]) {
@@ -123,14 +125,14 @@ export function vierKoenigreiche(doc: Doc) {
   // ================= city areas (reserved so that nothing else is scattered there) =================
   interface City { p: Pt; r: number; kind: CityOpts['kind']; culture: CityOpts['culture']; name: string; seed: number; hill?: boolean }
   const cities: City[] = [
-    { p: caps.W, r: 300, kind: 'festung', culture: 'zwerge', name: 'Khazad-Thor', seed: 11, hill: true },
-    { p: caps.E, r: 300, kind: 'handel', culture: 'wueste', name: 'Al-Zahrat', seed: 12 },
-    { p: caps.N, r: 290, kind: 'monarchie', culture: 'nord', name: 'Skarheim', seed: 13, hill: true },
-    { p: caps.S, r: 290, kind: 'magier', culture: 'elfen', name: 'Silvanost', seed: 14 },
-    { p: [300, 275], r: 150, kind: 'hafen', culture: 'mittel', name: 'Spiegelhafen', seed: 15 },
-    ...villages.map((v, i) => ({ p: v.p, r: 105, kind: 'dorf' as const, culture: v.culture, name: v.name, seed: 30 + i })),
+    { p: caps.W, r: 370, kind: 'festung', culture: 'zwerge', name: 'Khazad-Thor', seed: 11, hill: true },
+    { p: caps.E, r: 370, kind: 'handel', culture: 'wueste', name: 'Al-Zahrat', seed: 12 },
+    { p: caps.N, r: 360, kind: 'monarchie', culture: 'nord', name: 'Skarheim', seed: 13, hill: true },
+    { p: caps.S, r: 360, kind: 'magier', culture: 'elfen', name: 'Silvanost', seed: 14 },
+    { p: [330, 300], r: 200, kind: 'hafen', culture: 'mittel', name: 'Spiegelhafen', seed: 15 },
+    ...villages.map((v, i) => ({ p: v.p, r: 165, kind: 'dorf' as const, culture: v.culture, name: v.name, seed: 30 + i })),
   ];
-  const nearCity = (x: number, y: number, m = 0) => cities.some(c => Math.hypot(x - c.p[0], y - c.p[1]) < c.r + m);
+  const nearCity = (x: number, y: number, m = 0) => cities.some(c => Math.hypot(x - c.p[0], y - c.p[1]) < c.r * 1.05 + m);
   const nearPath = (x: number, y: number, w: number) => { for (const set of [rivers, roads]) for (const pl of set) for (let i = 1; i < pl.length; i++) { if (Math.abs(pl[i][0] - x) > 400 && Math.abs(pl[i - 1][0] - x) > 400) continue; if (distToSeg(x, y, pl[i - 1], pl[i]) < w) return true; } return false; };
 
   // ================= population =================
@@ -173,9 +175,9 @@ export function vierKoenigreiche(doc: Doc) {
   layer({ step: 36, classes: [6], p: .65, avoidPath: 12, kind: () => pick(['swamp', 'schilf', 'schilf', 'trauerweide', 'baumstumpf', 'swamp']) });
 
   // ================= landmarks =================
-  add('erzmagierturm', 0, -30, 1.35);                                                    // the archmage tower on its islet
-  for (const [x, y] of [[-170, 40], [190, -120], [150, 130]] as Pt[]) add('waves', x, y, .8);
-  add('fischerboot', -170, -120, 1); add('fischerboot', 210, 90, 1); add('drache_gold', 120, -230, .9);
+  const towerId = doc.id(); doc.sprites.push({ id: towerId, kind: 'erzmagierturm', x: X(0), y: Y(-110), rot: 0, scale: 1.1 * S });  // the archmage tower: its rocky base (at 90% of the image height) sits in the middle of the islet
+  for (const [x, y] of [[-230, 60], [210, -150], [130, 190]] as Pt[]) add('waves', x, y, .8);
+  add('fischerboot', -200, -130, 1); add('fischerboot', 230, 100, 1); add('drache_gold', 250, -190, .9);
   // dwarves: mines, a volcano, dragon lairs
   for (const [x, y] of [[-1450, -330], [-1620, -90], [-1100, 320], [-1380, 560]] as Pt[]) add('zwergenmine', x, y, 1);
   add('vulkan', -1750, -520, 1.4); add('drache_schwarz', -1680, -650, 1.1);
@@ -198,7 +200,7 @@ export function vierKoenigreiche(doc: Doc) {
   add('steinkreis', 420, 820, 1); add('friedhof', -820, 640, 1); add('ruin', 760, 1180, 1);
   // around the lake: farms, mills, huts, a lighthouse
   for (const [x, y] of [[-560, 160], [-540, -330], [430, -280], [-300, 460], [520, 150]] as Pt[]) add('bauernhof', x, y, 1);
-  add('windmill', -480, 340, 1); add('windmill', 610, 330, 1); add('wassermuehle', 330, 150, 1);
+  add('windmill', -480, 340, 1); add('windmill', 610, 330, 1); add('wassermuehle', 560, -110, 1);
   for (const [x, y] of [[-420, -430], [-250, -500], [380, -410], [610, 20], [-640, 40], [-370, 520]] as Pt[]) add(pick(['huette1', 'huette2', 'huette3']), x, y, 1);
   add('lighthouse', 0, -RY * .93 - 20, 1.1);
   // sea: waves, ships, monsters, icebergs, compass
@@ -219,8 +221,9 @@ export function vierKoenigreiche(doc: Doc) {
   for (const c of cities) {
     const pts: Pt[] = Array.from({ length: 14 }, (_, i) => { const a = i / 14 * TAU, r = c.r * (0.86 + 0.14 * Math.sin(i * 2.3 + c.seed) + (rnd() - .5) * .1); return [X(c.p[0] + Math.cos(a) * r), Y(c.p[1] + Math.sin(a) * r * .9)] as Pt; });
     const district = { id: doc.id(), type: 'district', pts, closed: true }; doc.lines.push(district);
-    if (c.hill) { const hp: Pt[] = Array.from({ length: 9 }, (_, i) => { const a = i / 9 * TAU; return [X(c.p[0] + 60 + Math.cos(a) * 95 * (0.9 + rnd() * .2)), Y(c.p[1] - 40 + Math.sin(a) * 80 * (0.9 + rnd() * .2))] as Pt; }); doc.lines.push({ id: doc.id(), type: 'hill', pts: hp, closed: true }); }
+    if (c.hill) { const hp: Pt[] = Array.from({ length: 9 }, (_, i) => { const a = i / 9 * TAU; return [X(c.p[0] + 80 + Math.cos(a) * 125 * (0.9 + rnd() * .2)), Y(c.p[1] - 50 + Math.sin(a) * 105 * (0.9 + rnd() * .2))] as Pt; }); doc.lines.push({ id: doc.id(), type: 'hill', pts: hp, closed: true }); }
     generateCity(doc, district, { kind: c.kind, culture: c.culture, density: c.kind === 'dorf' ? 1 : 1.1, wall: c.kind !== 'dorf', seed: c.seed, name: c.name, replace: true });
+    doc.sprites = doc.sprites.filter(sp => sp.kind !== 'erzmagierturm' || sp.id === towerId);   // big magic cities would add a second archmage tower; there is only one
   }
 
   // ================= labels =================
@@ -228,11 +231,11 @@ export function vierKoenigreiche(doc: Doc) {
   label('Das Sturmmeer', -2050, 1180, 'kontinent', 150, -.2); label('Das Nebelmeer', 2150, -1650, 'kontinent', 130, .15);
   label('Khazadur', -1280, 260, 'region', 130, -.08); label('Zahrâm', 1300, -230, 'region', 130, .06);
   label('Skarmark', -60, -1290, 'region', 130, -.03); label('Aelindor', 60, 1230, 'region', 130, .02);
-  label('Spiegelsee', 0, 160, 'region', 80);
+  label('Spiegelsee', 0, 240, 'region', 56);
   label('Die Drachenzähne', -1500, -990, 'region', 78, -.12); label('Die Goldene Wüste', 1560, 80, 'region', 74, .1);
   label('Das Ewige Eis', 480, -1230, 'region', 76, -.06); label('Der Immerwald', -480, 1130, 'region', 76, .05);
   label('Moor von Dunkelwasser', 1010, 1130, 'region', 60);
-  label('Turm des Erzmagiers', 0, 80, 'ort', 26);
+  label('Turm des Erzmagiers', 0, 165, 'ort', 24);
   label('Drachenhort', -1480, -690, 'ort', 22); label('Weltenbaum', -330, 1370, 'ort', 24); label('Oase Zahr', 1060, -150, 'ort', 22);
 
   // ================= frame =================

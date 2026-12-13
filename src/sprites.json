@@ -78,7 +78,7 @@
   "label": "Wellen",
   "group": "Hafen und Schiffe",
   "min": 0.2,
-  "max": 3
+  "max": 99
  },
  "house": {
   "w": 114,
@@ -168,7 +168,7 @@
   "label": "Segelschiff",
   "group": "Hafen und Schiffe",
   "min": 0,
-  "max": 3
+  "max": 99
  },
  "serpent": {
   "w": 196,
@@ -177,7 +177,7 @@
   "label": "Seeschlange",
   "group": "Drachen und Ungeheuer",
   "min": 0,
-  "max": 3
+  "max": 99
  },
  "dragon": {
   "w": 196,
@@ -186,7 +186,7 @@
   "label": "Grüner Drache",
   "group": "Drachen und Ungeheuer",
   "min": 0,
-  "max": 3
+  "max": 99
  },
  "compass": {
   "w": 184,
@@ -1608,7 +1608,7 @@
   "label": "Roter Drache",
   "group": "Drachen und Ungeheuer",
   "min": 0,
-  "max": 3
+  "max": 99
  },
  "drache_eis": {
   "w": 196,
@@ -1617,7 +1617,7 @@
   "label": "Eisdrache",
   "group": "Drachen und Ungeheuer",
   "min": 0,
-  "max": 3
+  "max": 99
  },
  "drache_schwarz": {
   "w": 196,
@@ -1626,7 +1626,7 @@
   "label": "Schwarzer Drache",
   "group": "Drachen und Ungeheuer",
   "min": 0,
-  "max": 3
+  "max": 99
  },
  "drache_gold": {
   "w": 196,
@@ -1635,7 +1635,7 @@
   "label": "Goldener Drache",
   "group": "Drachen und Ungeheuer",
   "min": 0,
-  "max": 3
+  "max": 99
  },
  "wyrmling": {
   "w": 196,
@@ -1644,7 +1644,7 @@
   "label": "Jungdrache",
   "group": "Drachen und Ungeheuer",
   "min": 0,
-  "max": 3
+  "max": 99
  },
  "drachenhort": {
   "w": 174,
@@ -1878,7 +1878,7 @@
   "label": "Fischerboot",
   "group": "Hafen und Schiffe",
   "min": 0,
-  "max": 3
+  "max": 99
  },
  "drachenboot": {
   "w": 148,
@@ -1887,7 +1887,7 @@
   "label": "Drachenboot",
   "group": "Hafen und Schiffe",
   "min": 0,
-  "max": 3
+  "max": 99
  },
  "galeone": {
   "w": 148,
@@ -1896,7 +1896,7 @@
   "label": "Galeone",
   "group": "Hafen und Schiffe",
   "min": 0,
-  "max": 3
+  "max": 99
  },
  "kriegsschiff": {
   "w": 148,
@@ -1905,7 +1905,7 @@
   "label": "Kriegsgaleere",
   "group": "Hafen und Schiffe",
   "min": 0,
-  "max": 3
+  "max": 99
  },
  "kraken": {
   "w": 148,
@@ -1914,7 +1914,7 @@
   "label": "Kraken",
   "group": "Drachen und Ungeheuer",
   "min": 0,
-  "max": 3
+  "max": 99
  },
  "wal": {
   "w": 164,
@@ -1923,7 +1923,7 @@
   "label": "Wal",
   "group": "Drachen und Ungeheuer",
   "min": 0,
-  "max": 3
+  "max": 99
  },
  "deko_gras": {
   "w": 88,

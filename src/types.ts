@@ -1,5 +1,5 @@
 import type { LineType } from './doc';
-import type { Sel } from './render';
+import type { Sel, SelObj } from './render';
 
 export type Tool = 'select' | 'pan' | 'brush' | 'sprite' | 'line' | 'label' | 'erase';
 
@@ -15,9 +15,13 @@ export interface Layers { terrain: boolean; lines: boolean; sprites: boolean; la
 export interface UIState {
   tool: Tool;
   terrain: number; radiusPx: number;
-  kind: string; scatter: boolean;
+  kind: string; scatter: boolean; density: number;
   lineType: LineType; level: LabelLevel;
   sel: Sel; hover: Sel;
+  multi: SelObj[];               // two or more selected objects (then `sel` is null)
+  marquee: { x0: number; y0: number; x1: number; y1: number } | null;
+  locks: Layers;                 // true = layer is locked (nothing in it can be selected, moved, placed or erased)
+  autofill: boolean; biome: string;   // terrain brush also places matching sprites
   draft: { type: LineType; pts: [number, number][] } | null;
   cursor: [number, number] | null;
   layers: Layers;

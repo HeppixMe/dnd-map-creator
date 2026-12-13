@@ -1,7 +1,9 @@
 import type { Doc, LineType } from './doc';
-import { LINE_STYLE } from './render';
+import { BIOMES } from './biomes';
+import { LINE_STYLE, type SelObj } from './render';
 import { SPRITES, spriteById } from './sprites';
 import { TERRAIN_NAMES, TERRAIN_SWATCH } from './terrain';
+import { TEMPLATES } from './templates';
 import { LABEL_LEVELS, type LabelLevel, type Tool, type UIState } from './types';
 
 export interface UIApi {
@@ -10,6 +12,8 @@ export interface UIApi {
   setTool(t: Tool): void; undo(): void; redo(): void; save(): void; open(): void; newMap(): void; exportPng(whole: boolean): void;
   zoomBy(f: number): void; zoomTo(z: number): void; fit(): void;
   keyEdit(fn: () => void): void; deleteSel(): void; duplicateSel(): void;
+  groupSel(): void; ungroupSel(): void; lockSel(): void; unlockAll(): void; lockedCount(): number; selected(): SelObj[];
+  loadTemplate(id: string): void;
 }
 
 export const TOOLS: { tool: Tool; icon: string; name: string; key: string; hint: string }[] = [
@@ -30,6 +34,10 @@ const SHORTCUTS: [string, string][] = [
   ['X', 'Sprites: zwischen Einzeln und Streuen wechseln'],
   ['Strg+Z / Strg+Y', 'Rückgängig / Wiederholen'],
   ['Strg+D', 'Auswahl duplizieren'],
+  ['Auswahlrahmen', 'Auswählen: auf leerer Fläche ziehen, um mehrere Objekte zu wählen. Umschalt+Klick fügt hinzu oder entfernt.'],
+  ['Strg+G / Strg+Umschalt+G', 'Auswahl gruppieren / Gruppe auflösen (Alt+Klick wählt ein einzelnes Gruppenmitglied)'],
+  ['Strg+A', 'Alles auswählen'],
+  ['Zwei Finger', 'Touch: zusammenziehen zoomt, gemeinsam ziehen verschiebt'],
   ['Entf', 'Auswahl löschen'],
   ['Pfeiltasten', 'Auswahl verschieben (Umschalt: größere Schritte), sonst Karte verschieben'],
   ['Q  E  + −', 'Auswahl drehen / skalieren'],
@@ -73,7 +81,7 @@ export function createUI(api: UIApi) {
     h('button', { 'data-level-zoom': k, 'data-tip': 'Zoom auf ' + k[0].toUpperCase() + k.slice(1), onclick: (e: Event) => { api.zoomTo({ kontinent: 0.06, region: 0.4, stadt: 2.5 }[k]); (e.currentTarget as HTMLElement).blur(); } }, k[0].toUpperCase() + k.slice(1)));
   top.append(
     h('div', { class: 'brand' }, '🗺 Weltenkarte'),
-    h('div', { class: 'grp' }, act('new', '＋ Neu', 'Neue Karte', api.newMap), act('open', '📂 Öffnen', 'JSON öffnen', api.open, 'Strg+O'), act('save', '💾 Speichern', 'Als JSON speichern', api.save, 'Strg+S')),
+    h('div', { class: 'grp' }, act('new', '＋ Neu', 'Neue Karte', api.newMap), act('open', '📂 Öffnen', 'JSON öffnen', api.open, 'Strg+O'), act('save', '💾 Speichern', 'Als JSON speichern', api.save, 'Strg+S'), act('templates', '📚 Vorlagen', 'Beispielkarten und Vorlagen laden', () => openTemplates())),
     h('div', { class: 'grp' }, act('export-whole', '⬇ PNG Karte', 'Ganze Karte als PNG, alle Objekte sichtbar', () => api.exportPng(true)), act('export-view', '⬇ PNG Ansicht', 'Aktuellen Ausschnitt als PNG', () => api.exportPng(false))),
     h('div', { class: 'grp' }, undoB, redoB),
     h('div', { class: 'spacer' }),
@@ -107,6 +115,9 @@ export function createUI(api: UIApi) {
   const actionsRow = () => h('div', { class: 'actions' },
     h('button', { 'data-action': 'duplicate', onclick: () => api.duplicateSel() }, 'Duplizieren'),
     h('button', { class: 'danger', 'data-action': 'delete', onclick: () => api.deleteSel() }, 'Löschen'));
+  const lockRow = (o: SelObj) => h('div', { class: 'actions' },
+    h('button', { 'data-action': 'lock', 'data-tip-below': 'Gesperrte Objekte lassen sich nicht mehr anklicken, verschieben oder wegradieren', onclick: () => api.lockSel() }, '🔒 Sperren'),
+    ...(o.obj.group !== undefined ? [h('button', { 'data-action': 'ungroup', onclick: () => api.ungroupSel() }, 'Gruppe lösen')] : []));
   const deg = (r: number) => Math.round(((r * 180 / Math.PI + 540) % 360) - 180);
   const lineIcon = (t: LineType) => {
     const st = LINE_STYLE[t], ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), l = document.createElementNS(ns, 'line');
@@ -124,6 +135,17 @@ export function createUI(api: UIApi) {
     binders.length = 0; props.replaceChildren();
     const add = (...n: (Node | string)[]) => props.append(...n);
     const sel = ui.sel;
+    if (ui.tool === 'select' && ui.multi.length) {
+      const n = ui.multi.length, groups = new Set(ui.multi.map(o => o.obj.group).filter(g => g !== undefined)).size;
+      add(...section(`${n} Objekte ausgewählt`,
+        h('div', { class: 'actions' }, h('button', { 'data-action': 'group', onclick: () => api.groupSel() }, '⛓ Gruppieren'),
+          h('button', { 'data-action': 'ungroup', disabled: groups === 0, onclick: () => api.ungroupSel() }, 'Gruppe lösen')),
+        h('div', { class: 'actions' }, h('button', { 'data-action': 'lock', onclick: () => api.lockSel() }, '🔒 Sperren'),
+          h('button', { 'data-action': 'duplicate', onclick: () => api.duplicateSel() }, 'Duplizieren')),
+        h('div', { class: 'actions' }, h('button', { class: 'danger', 'data-action': 'delete', onclick: () => api.deleteSel() }, 'Löschen')),
+        note(groups ? `${groups} Gruppe${groups === 1 ? '' : 'n'} in der Auswahl: Gruppen werden immer gemeinsam bewegt, gelöscht und dupliziert. Alt+Klick wählt ein einzelnes Mitglied.` : 'Ziehen verschiebt alle gemeinsam. Mit Strg+G machst du daraus eine Gruppe, die beim nächsten Anklicken komplett gewählt wird.')));
+      return;
+    }
     if (ui.tool === 'select' && sel) {
       if (sel.type === 'sprite') {
         const o = sel.obj, k = spriteById(o.kind);
@@ -134,7 +156,7 @@ export function createUI(api: UIApi) {
           h('div', { class: 'row' }, h('label', {}, 'Art'), kindSel),
           slider('Drehung', -180, 180, 1, () => deg(o.rot), v => api.keyEdit(() => { o.rot = v * Math.PI / 180; }), v => v + '°'),
           slider('Größe', 10, 500, 5, () => Math.round(o.scale * 100), v => api.keyEdit(() => { o.scale = v / 100; }), v => v + ' %'),
-          actionsRow(), note('Tipp: Ziehe die Griffe am Rahmen zum Drehen und Skalieren.')));
+          actionsRow(), lockRow(sel), note('Tipp: Ziehe die Griffe am Rahmen zum Drehen und Skalieren.')));
       } else if (sel.type === 'label') {
         const o = sel.obj, input = h('input', { type: 'text', 'data-prop': 'text', maxlength: 80, placeholder: 'Text' }) as HTMLInputElement;
         input.oninput = () => api.keyEdit(() => { o.text = input.value; });
@@ -147,22 +169,30 @@ export function createUI(api: UIApi) {
           h('div', { class: 'row' }, h('label', {}, 'Sichtbar'), lvl),
           slider('Größe', 8, 600, 1, () => Math.round(o.size), v => api.keyEdit(() => { o.size = v; }), v => String(v)),
           slider('Drehung', -180, 180, 1, () => deg(o.rot), v => api.keyEdit(() => { o.rot = v * Math.PI / 180; }), v => v + '°'),
-          actionsRow(), note('Doppelklick auf einen Text springt in das Textfeld.')));
+          actionsRow(), lockRow(sel), note('Doppelklick auf einen Text springt in das Textfeld.')));
         if (wantTextFocus) { wantTextFocus = false; setTimeout(() => { input.focus(); input.select(); }, 0); }
       } else {
         const o = sel.obj;
         add(...section('Linie', chips(lineItems, v => o.type === v, v => api.keyEdit(() => { o.type = v; })),
-          h('div', { class: 'actions' }, h('button', { class: 'danger', 'data-action': 'delete', onclick: () => api.deleteSel() }, 'Löschen')),
+          h('div', { class: 'actions' }, h('button', { class: 'danger', 'data-action': 'delete', onclick: () => api.deleteSel() }, 'Löschen')), lockRow(sel),
           note('Punkte ziehen. Doppelklick auf die Linie fügt einen Punkt ein, Doppelklick auf einen Punkt entfernt ihn.')));
       }
       return;
     }
     switch (ui.tool) {
-      case 'select': add(...section('Auswahl', note('Klicke ein Objekt an. Ziehen verschiebt es, die Griffe am Rahmen drehen und skalieren es. Mit Strg+D duplizierst du es.'))); break;
+      case 'select': add(...section('Auswahl', note('Klicke ein Objekt an. Ziehen verschiebt es, die Griffe am Rahmen drehen und skalieren es. Auf leerer Fläche aufgezogen wählt ein Rahmen mehrere Objekte, die du mit Strg+G gruppieren kannst. Strg+D dupliziert.'))); break;
       case 'pan': add(...section('Verschieben', note('Ziehen verschiebt die Karte. Mausrad zoomt. Mit gedrückter Leertaste, Mitteltaste oder rechter Maustaste verschiebst du in jedem Werkzeug.'))); break;
       case 'brush': add(...section('Terrain',
         chips([1, 2, 3, 0].map(i => ({ v: i, label: i === 0 ? 'Meer (radiert)' : TERRAIN_NAMES[i], icon: h('i', { style: `background:${TERRAIN_SWATCH[i]}` }), attr: 'data-terrain' })), v => ui.terrain === v, v => { ui.terrain = v; }),
         slider('Größe', 4, 300, 1, () => Math.round(ui.radiusPx), v => { ui.radiusPx = v; }, v => v + ' px'),
+        (() => {
+          const cb = h('input', { type: 'checkbox', 'data-prop': 'autofill' }) as HTMLInputElement;
+          cb.onchange = () => { ui.autofill = cb.checked; cb.blur(); };
+          binders.push(() => { cb.checked = ui.autofill; });
+          return h('label', { class: 'layer', style: 'margin-top:10px' }, cb, 'Passende Sprites mitmalen');
+        })(),
+        chips(Object.entries(BIOMES).map(([k, b]) => ({ v: k, label: b.name, attr: 'data-biome' })), v => ui.biome === v, v => { ui.biome = v; }),
+        note('Mit "Sprites mitmalen" setzt der Pinsel zu Wald Bäume, zu Gebirge Berge, zu Land je nach Biom Büsche, Dünen oder Schneetannen. Alles zusammen ist ein Undo-Schritt.'),
         note('Die Größe gilt am Bildschirm, nicht in der Welt: heranzoomen = feiner malen. Tasten [ und ] ändern sie.'))); break;
       case 'sprite': {
         const grid = (ids: string[]) => h('div', { class: 'grid' }, ...ids.map(id => {
@@ -172,10 +202,12 @@ export function createUI(api: UIApi) {
         }));
         const mode = chips([{ v: 'single', label: 'Einzeln', attr: 'data-mode' }, { v: 'scatter', label: 'Streuen', attr: 'data-mode' }], v => (v === 'scatter') === ui.scatter, v => { ui.scatter = v === 'scatter'; });
         add(...section('Sprites', mode,
-          ...(ui.scatter ? [slider('Streu-Größe', 6, 300, 1, () => Math.round(ui.radiusPx), v => { ui.radiusPx = v; }, v => v + ' px')] : []),
-          h('h3', { style: 'margin-top:14px' }, 'Gelände'), grid(['mountain', 'range', 'hills', 'crag', 'rock', 'tree', 'pine', 'bush', 'waves']),
-          h('h3', { style: 'margin-top:14px' }, 'Siedlungen'), grid(['town', 'castle', 'tower', 'walls', 'church', 'windmill', 'house', 'cottage', 'barn']),
-          h('h3', { style: 'margin-top:14px' }, 'Dekoration'), grid(['ship', 'serpent', 'dragon', 'compass']),
+          ...(ui.scatter ? [slider('Streu-Größe', 6, 300, 1, () => Math.round(ui.radiusPx), v => { ui.radiusPx = v; }, v => v + ' px'),
+            slider('Dichte', 20, 300, 10, () => Math.round(ui.density * 100), v => { ui.density = v / 100; }, v => v + ' %')] : []),
+          h('h3', { style: 'margin-top:14px' }, 'Berge und Hügel'), grid(['mountain', 'range', 'hills', 'crag', 'rock', 'dune']),
+          h('h3', { style: 'margin-top:14px' }, 'Pflanzen'), grid(['tree', 'pine', 'snowpine', 'palm', 'cactus', 'deadtree', 'bush', 'swamp']),
+          h('h3', { style: 'margin-top:14px' }, 'Siedlungen'), grid(['town', 'castle', 'tower', 'walls', 'church', 'windmill', 'house', 'cottage', 'barn', 'tent', 'ruin', 'bridge']),
+          h('h3', { style: 'margin-top:14px' }, 'Meer und Dekoration'), grid(['waves', 'ship', 'serpent', 'lighthouse', 'dragon', 'compass']),
           note('Sprites erscheinen nur in ihrer Zoomstufe: Berge weit draußen, Häuser erst in der Stadt.'))); break;
       }
       case 'line': add(...section('Linien', chips(lineItems, v => ui.lineType === v, v => { ui.lineType = v; }),
@@ -190,22 +222,38 @@ export function createUI(api: UIApi) {
   // ---------- layers ----------
   const layersEl = $('layers');
   layersEl.append(h('h3', {}, 'Ebenen'));
+  const lockBtns: [HTMLButtonElement, 'terrain' | 'lines' | 'sprites' | 'labels'][] = [];
   for (const [k, label] of [['terrain', 'Terrain'], ['lines', 'Linien'], ['sprites', 'Sprites'], ['labels', 'Texte']] as const) {
     const cb = h('input', { type: 'checkbox', 'data-layer': k, checked: true }) as HTMLInputElement;
-    cb.onchange = () => { ui.layers[k] = cb.checked; if (!cb.checked && ui.sel) ui.sel = null; cb.blur(); };
-    layersEl.append(h('label', { class: 'layer' }, cb, label));
+    cb.onchange = () => { ui.layers[k] = cb.checked; if (!cb.checked) { ui.sel = null; ui.multi = []; } cb.blur(); };
+    const lk = h('button', { class: 'lockb', 'data-lock': k, 'data-tip-below': 'Ebene sperren: nichts darin lässt sich auswählen, verschieben, setzen oder radieren', 'aria-label': label + ' sperren',
+      onclick: (e: Event) => { ui.locks[k] = !ui.locks[k]; if (ui.locks[k]) { ui.sel = null; ui.multi = []; } (e.currentTarget as HTMLElement).blur(); } }, '🔓') as HTMLButtonElement;
+    lockBtns.push([lk, k]);
+    layersEl.append(h('div', { class: 'layer' }, h('label', { class: 'lyl' }, cb, label), lk));
   }
+  const unlockRow = h('div', { class: 'actions', style: 'display:none' });
+  const unlockBtn = h('button', { 'data-action': 'unlock-all', onclick: () => api.unlockAll() }, 'Alle entsperren'); unlockRow.append(unlockBtn); layersEl.append(unlockRow);
   const lod = h('input', { type: 'checkbox', 'data-layer': 'lod', checked: true }) as HTMLInputElement;
   lod.onchange = () => { ui.lod = lod.checked; lod.blur(); };
-  layersEl.append(h('label', { class: 'layer', style: 'margin-top:8px' }, lod, 'Nach Zoomstufe ein-/ausblenden'),
+  layersEl.append(h('label', { class: 'layer', style: 'margin-top:8px;justify-content:flex-start' }, lod, 'Nach Zoomstufe ein-/ausblenden'),
     note('Ausschalten zeigt alle Objekte in jeder Zoomstufe.'));
+
+  // ---------- templates ----------
+  const tplDlg = $('templates') as HTMLDialogElement;
+  function openTemplates() {
+    tplDlg.replaceChildren(h('h3', { style: 'margin-top:0' }, 'Vorlagen'),
+      h('p', { class: 'note', style: 'color:var(--mute);margin-top:0' }, 'Fertige Karten zum Ausprobieren und Weiterbauen. Sie ersetzen die aktuelle Karte (Undo geht danach nicht mehr).'),
+      ...TEMPLATES.map(t => h('button', { class: 'tpl', 'data-template': t.id, onclick: () => { tplDlg.close(); api.loadTemplate(t.id); } }, h('b', {}, t.name), h('span', {}, t.desc))),
+      h('div', { class: 'actions' }, h('button', { onclick: () => tplDlg.close() }, 'Abbrechen')));
+    tplDlg.showModal();
+  }
 
   // ---------- help ----------
   const help = $('help') as HTMLDialogElement;
   function openHelp() {
     help.replaceChildren(h('h3', { style: 'margin-top:0' }, 'Bedienung'),
       h('table', {}, ...SHORTCUTS.map(([k, d]) => h('tr', {}, h('td', {}, k), h('td', {}, d)))),
-      h('p', { class: 'note', style: 'color:var(--mute)' }, 'Die Karte wird automatisch im Browser gesichert. Mit "Speichern" erhältst du eine JSON-Datei, mit "PNG Karte" ein großes Bild mit allen Objekten.'),
+      h('p', { class: 'note', style: 'color:var(--mute)' }, 'Die Karte wird automatisch im Browser gesichert (IndexedDB, auch große Karten). Mit "Speichern" erhältst du eine JSON-Datei, mit "PNG Karte" ein großes Bild mit allen Objekten.'),
       h('div', { class: 'actions' }, h('button', { onclick: () => help.close() }, 'Schließen')));
     help.showModal();
   }
@@ -217,7 +265,7 @@ export function createUI(api: UIApi) {
     const card = h('div', { id: 'intro' }, h('h4', {}, 'Willkommen im Karteneditor'),
       h('ol', {}, h('li', {}, h('b', {}, 'Terrain'), ' wählen (B) und Land auf das Wasser malen.'), h('li', {}, h('b', {}, 'Sprites'), ' (S) setzen oder streuen: Wälder, Berge, Städte.'),
         h('li', {}, h('b', {}, 'Mausrad'), ' zoomt: Kontinent, Region, Stadt. Je nach Zoom erscheinen andere Objekte.'), h('li', {}, h('b', {}, 'Linien'), ' (L) für Flüsse und Straßen, ', h('b', {}, 'Text'), ' (T) für Namen.')),
-      h('div', { class: 'actions' }, h('button', { onclick: close }, 'Los geht\'s'), h('button', { onclick: () => { close(); openHelp(); } }, 'Alle Tastenkürzel')));
+      h('div', { class: 'actions' }, h('button', { onclick: close }, 'Los geht\'s'), h('button', { 'data-action': 'intro-templates', onclick: () => { close(); openTemplates(); } }, 'Vorlage laden'), h('button', { onclick: () => { close(); openHelp(); } }, 'Tastenkürzel')));
     host.append(card);
     host.addEventListener('pointerdown', close, { once: true, capture: true });
   }
@@ -226,10 +274,12 @@ export function createUI(api: UIApi) {
   const hint = $('hint'), coords = $('coords');
   function levelOf(z: number) { return z < 0.15 ? 'kontinent' : z < 1 ? 'region' : 'stadt'; }
   function sync() {
-    const s = ui.sel, next = `${ui.tool}|${ui.scatter}|${s ? s.type + objKey(s.obj) : ''}`;
+    const s = ui.sel, next = `${ui.tool}|${ui.scatter}|${s ? s.type + objKey(s.obj) + (s.obj.group ?? '') : ''}|${ui.multi.map(o => objKey(o.obj)).join(',')}`;
     if (next !== sig) { sig = next; buildProps(); }
     for (const b of binders) b();
     undoB.disabled = !api.canUndo(); redoB.disabled = !api.canRedo();
+    for (const [b, k] of lockBtns) { b.textContent = ui.locks[k] ? '🔒' : '🔓'; b.classList.toggle('on', ui.locks[k]); }
+    const lc = api.lockedCount(); unlockRow.style.display = lc ? '' : 'none'; unlockBtn.textContent = `Alle entsperren (${lc} gesperrt)`;
     toolBtns.forEach(b => b.classList.toggle('on', b.dataset.tool === ui.tool));
     const z = api.zoom(), lv = levelOf(z);
     levelBtns.forEach(b => b.classList.toggle('on', b.dataset.levelZoom === lv));
@@ -243,5 +293,5 @@ export function createUI(api: UIApi) {
   }
   const doc_counts = () => `${api.doc.sprites.length} Sprites · ${api.doc.lines.length} Linien · ${api.doc.labels.length} Texte`;
 
-  return { sync, toast, openHelp, showIntro, requestTextFocus() { wantTextFocus = true; sig = ''; } };
+  return { sync, toast, openHelp, openTemplates, showIntro, requestTextFocus() { wantTextFocus = true; sig = ''; } };
 }

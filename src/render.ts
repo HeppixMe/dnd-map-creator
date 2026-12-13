@@ -3,10 +3,13 @@ import { spriteById, worldSize } from './sprites';
 import { CELL, SEA_RGB } from './terrain';
 import type { Layers } from './types';
 
-export type Sel = { type: 'sprite'; obj: Sprite } | { type: 'line'; obj: Line } | { type: 'label'; obj: Label } | null;
+export type SelObj = { type: 'sprite'; obj: Sprite } | { type: 'line'; obj: Line } | { type: 'label'; obj: Label };
+export type Sel = SelObj | null;
 export interface Cam { x: number; y: number; zoom: number }
 export interface Overlay {
   sel: Sel;
+  multi: SelObj[];
+  marquee: { x0: number; y0: number; x1: number; y1: number } | null;
   hover: Sel;
   ghost: { kind: string; x: number; y: number } | null;   // sprite preview under the cursor
   draft: { type: LineType; pts: [number, number][] } | null;
@@ -91,7 +94,32 @@ export function labelHalfSize(ctx: CanvasRenderingContext2D, l: Label) {
   const w = ctx.measureText(l.text).width; ctx.restore(); return { hw: w / 2, hh: l.size * 0.6 };
 }
 
-/** showAll: ignore the zoom ranges and draw every object (used by the whole-map export). */
+/**
+ * Whole-map export shows every label at once, so labels of different zoom levels often collide. Biggest labels stay put;
+ * each smaller one that overlaps is moved to the nearest free spot (never hidden). Returns the offsets of the moved labels.
+ */
+export function spreadLabels(ctx: CanvasRenderingContext2D, labels: Label[], enabled = true) {
+  const out = new Map<Label, [number, number]>(); if (!enabled) return out;
+  type B = { x0: number; y0: number; x1: number; y1: number };
+  const box = (l: Label, dx: number, dy: number, hw: number, hh: number): B => {
+    const c = Math.abs(Math.cos(l.rot)), s = Math.abs(Math.sin(l.rot)), ex = hw * c + hh * s, ey = hw * s + hh * c;
+    return { x0: l.x + dx - ex, y0: l.y + dy - ey, x1: l.x + dx + ex, y1: l.y + dy + ey };
+  };
+  const hit = (a: B, b: B) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+  const placed: B[] = [], dirs: [number, number][] = [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+  for (const l of [...labels].sort((a, b) => b.size - a.size)) {
+    const { hw, hh } = labelHalfSize(ctx, l); let b = box(l, 0, 0, hw, hh);
+    if (placed.some(p => hit(p, b))) {
+      search: for (let k = 1; k <= 14; k++) for (const [ux, uy] of dirs) {
+        const dx = ux * k * hw * 0.35, dy = uy * k * hh * 1.05, nb = box(l, dx, dy, hw, hh);
+        if (!placed.some(p => hit(p, nb))) { out.set(l, [dx, dy]); b = nb; break search; }
+      }
+    }
+    placed.push(b);
+  }
+  return out;
+}
+
 /** Box (centre, rotation, half sizes) of a selected sprite or label, in world units. */
 export function selBox(ctx: CanvasRenderingContext2D, sel: Sel) {
   if (sel?.type === 'sprite') { const { w, h } = worldSize(spriteById(sel.obj.kind), sel.obj.scale); return { x: sel.obj.x, y: sel.obj.y, rot: sel.obj.rot, hw: w / 2, hh: h / 2 }; }
@@ -104,9 +132,9 @@ const local = (b: Box, lx: number, ly: number): [number, number] => [b.x + lx * 
 export function handlePositions(b: Box, z: number) { return { rotate: local(b, 0, -(b.hh + 26 / z)), scale: local(b, b.hw, b.hh), top: local(b, 0, -b.hh) }; }
 
 /** Options: ov = editor overlays (omitted for exports), showAll = ignore zoom ranges, layers = visibility toggles. */
-export interface RenderOpts { ov?: Overlay; showAll?: boolean; layers?: Layers }
+export interface RenderOpts { ov?: Overlay; showAll?: boolean; layers?: Layers; labelOffsets?: Map<Label, [number, number]> }
 export function render(ctx: CanvasRenderingContext2D, doc: Doc, cam: Cam, W: number, H: number, dpr: number, opts: RenderOpts = {}) {
-  const { ov, showAll = false, layers = ALL_LAYERS } = opts;
+  const { ov, showAll = false, layers = ALL_LAYERS, labelOffsets } = opts;
   const z = cam.zoom, vis_ = (min: number, max: number) => showAll || visible(min, max, z);
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.setLineDash([]);
   ctx.fillStyle = `rgb(${SEA_RGB[0]},${SEA_RGB[1]},${SEA_RGB[2]})`; ctx.fillRect(0, 0, W * dpr, H * dpr);
@@ -127,7 +155,9 @@ export function render(ctx: CanvasRenderingContext2D, doc: Doc, cam: Cam, W: num
     if (!k.img.complete || !k.img.naturalWidth) continue;
     ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot); ctx.drawImage(k.img, -w / 2, -h / 2, w, h); ctx.restore();
   }
-  if (layers.labels) for (const l of doc.labels) if (vis_(l.minZoom, l.maxZoom)) drawLabel(ctx, l);
+  if (layers.labels) for (const l of doc.labels) if (vis_(l.minZoom, l.maxZoom)) {
+    const off = labelOffsets?.get(l); drawLabel(ctx, off ? { ...l, x: l.x + off[0], y: l.y + off[1] } : l);
+  }
   if (!ov) return;
 
   // ---- editor overlays ----
@@ -140,9 +170,24 @@ export function render(ctx: CanvasRenderingContext2D, doc: Doc, cam: Cam, W: num
     if (sel.type === 'line') { tracePath(ctx, sel.obj.pts); ctx.stroke(); ctx.setLineDash([]); return; }
     const b = selBox(ctx, sel)!; ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.rot); ctx.strokeRect(-b.hw, -b.hh, b.hw * 2, b.hh * 2); ctx.restore(); ctx.setLineDash([]);
   };
+  {
+    const lock = (o: { x: number; y: number; locked?: boolean }, dx: number, dy: number) => {
+      const r = 6 / z; ctx.fillStyle = 'rgba(40,30,20,0.85)'; ctx.beginPath(); ctx.arc(o.x + dx, o.y + dy, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffd24a'; ctx.fillRect(o.x + dx - r * .42, o.y + dy - r * .1, r * .84, r * .62);
+      ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 1.2 / z; ctx.beginPath(); ctx.arc(o.x + dx, o.y + dy - r * .12, r * .32, Math.PI, 0); ctx.stroke();
+    };
+    if (layers.sprites) for (const sp of doc.sprites) if (sp.locked && vis_(spriteById(sp.kind).minZoom, spriteById(sp.kind).maxZoom)) { const { w, h } = worldSize(spriteById(sp.kind), sp.scale); lock(sp, w / 2, -h / 2); }
+    if (layers.labels) for (const l of doc.labels) if (l.locked && vis_(l.minZoom, l.maxZoom)) { const { hw, hh } = labelHalfSize(ctx, l); lock(l, hw, -hh); }
+  }
   if (ov.hover && (!ov.sel || ov.hover.obj !== ov.sel.obj)) outline(ov.hover, 'rgba(255,255,255,0.8)', 1.5, false);
   const sel = ov.sel;
   if (sel) outline(sel, '#ffd24a', 2, sel.type !== 'sprite');
+  for (const m of ov.multi) outline(m, '#ffd24a', 2, true);
+  if (ov.marquee) {
+    const m = ov.marquee; ctx.setLineDash([]); ctx.fillStyle = 'rgba(255,210,74,0.12)'; ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 1 / z;
+    ctx.fillRect(Math.min(m.x0, m.x1), Math.min(m.y0, m.y1), Math.abs(m.x1 - m.x0), Math.abs(m.y1 - m.y0));
+    ctx.strokeRect(Math.min(m.x0, m.x1), Math.min(m.y0, m.y1), Math.abs(m.x1 - m.x0), Math.abs(m.y1 - m.y0));
+  }
   if (sel?.type === 'line') {
     const r = 5 / z; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 1.5 / z;
     for (const [px, py] of sel.obj.pts) { ctx.fillRect(px - r, py - r, 2 * r, 2 * r); ctx.strokeRect(px - r, py - r, 2 * r, 2 * r); }

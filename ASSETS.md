@@ -5,10 +5,10 @@ CC0 bevorzugt, CC-BY mit Namensnennung. Kein NC, kein ND, nichts ohne klare Lize
 
 ## Im Repository
 
-**Es steckt kein Fremd-Asset im Repository.** Alle 22 Sprites in `public/sprites/*.svg` sind eigene Arbeit:
+**Es steckt kein Fremd-Asset im Repository.** Alle 32 Sprites in `public/sprites/*.svg` sind eigene Arbeit:
 Vektorgrafiken, die `tools/make_sprites.py` im selben Tuschezeichnungs-/Aquarell-Stil erzeugt (Berg, Gebirgskette,
-Hügel, Fels, Laub- und Nadelbaum, Busch, Stadt, Burg, Turm, Mauer, Kirche, Mühle, Haus, Kate, Scheune, Schiff,
-Seeschlange, Drache, Kompassrose, Wellen). Neu erzeugen: `python3 -I tools/make_sprites.py`.
+Hügel, Düne, Fels, Laub-, Nadel-, Schnee-, Palm- und toter Baum, Kaktus, Busch, Sumpf, Stadt, Burg, Turm, Mauer,
+Kirche, Mühle, Haus, Kate, Scheune, Zelt, Ruine, Brücke, Leuchtturm, Schiff, Seeschlange, Drache, Kompassrose, Wellen). Neu erzeugen: `python3 -I tools/make_sprites.py`.
 
 | Werk | Autor | Lizenz | Stand |
 |---|---|---|---|

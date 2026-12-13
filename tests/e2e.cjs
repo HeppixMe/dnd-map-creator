@@ -51,7 +51,7 @@ const P = (x, y) => [OX + x, OY + y];
   await stroke([[250, 250], [600, 200], [850, 300], [800, 560], [500, 600], [280, 450], [250, 250]]);
   const t1 = await S(); ok(t1.land > 100, `terrain painted (${t1.land} cells)`);
   ok(await p.locator('[data-action=undo]').isEnabled(), 'undo button enabled');
-  await p.keyboard.press('Control+z'); ok((await S()).land === 0, 'Ctrl+Z removes whole stroke');
+  await p.keyboard.press('Control+z'); ok((await S()).land === 0, 'Ctrl+Z removes whole stroke'); await frame();
   ok(await p.locator('[data-action=redo]').isEnabled(), 'redo button enabled');
   await p.click('[data-action=redo]'); ok((await S()).land === t1.land, 'redo button restores stroke');
   await p.click('[data-terrain="2"]'); await stroke([[400, 300], [650, 290]]);
@@ -59,7 +59,7 @@ const P = (x, y) => [OX + x, OY + y];
   const r0 = await p.evaluate(() => __map.ui.radiusPx); await p.keyboard.press(']'); ok(await p.evaluate(() => __map.ui.radiusPx) > r0, '] enlarges brush'); await p.keyboard.press('[');
 
   // ---- sprites: palette, ghost, scatter ----
-  await p.keyboard.press('s'); await frame(); ok(await p.locator('[data-kind]').count() === 22, 'sprite palette with thumbnails');
+  await p.keyboard.press('s'); await frame(); ok(await p.locator('[data-kind]').count() === 32, 'sprite palette with 32 thumbnails');
   ok(await p.locator('[data-kind=mountain] img').count() === 1, 'mountain sprite in palette');
   await p.click('[data-mode=scatter]'); ok(await p.evaluate(() => __map.ui.scatter), 'scatter mode via panel');
   await p.click('[data-kind=crag]'); await stroke([[700, 440], [780, 500]]);
@@ -123,7 +123,7 @@ const P = (x, y) => [OX + x, OY + y];
   await p.keyboard.type('Eldoria'); ok(await p.evaluate(() => __map.doc.labels[0].text) === 'Eldoria', 'text typed straight into the new label');
   await p.keyboard.press('Enter'); await p.waitForTimeout(700);
   const tsz = p.locator('#props input[type=range] >> nth=0'); await tsz.fill('160'); ok(await p.evaluate(() => __map.doc.labels[0].size) === 160, 'label size slider');
-  await p.keyboard.press('Escape'); await click(520, 330); await p.mouse.dblclick(...P(520, 330)); await p.waitForTimeout(150);
+  await p.keyboard.press('Escape'); await click(520, 330); await p.mouse.dblclick(...P(520, 330)); await p.waitForFunction(() => document.activeElement && document.activeElement.dataset && document.activeElement.dataset.prop === 'text');
   await p.keyboard.press('Control+a'); await p.keyboard.type('Eldoria-Reich'); await p.keyboard.press('Enter');
   ok(await p.evaluate(() => __map.doc.labels[0].text) === 'Eldoria-Reich', 'double click edits label text');
   await p.waitForTimeout(700); await p.screenshot({ path: path.join(OUT, 'region.png') });
@@ -146,7 +146,7 @@ const P = (x, y) => [OX + x, OY + y];
 
   // ---- autosave survives a reload ----
   await p.waitForTimeout(1500); const snap = await S();
-  ok(await p.evaluate(() => !!localStorage.getItem('dnd-map-creator:autosave')), 'autosave written');
+  ok(await p.evaluate(() => new Promise(res => { const r = indexedDB.open('dnd-map-creator', 1); r.onsuccess = () => { const q = r.result.transaction('kv').objectStore('kv').get('autosave'); q.onsuccess = () => res(typeof q.result === 'string' && q.result.length > 100); q.onerror = () => res(false); }; r.onerror = () => res(false); })), 'autosave written to IndexedDB');
   await p.reload(); await p.waitForTimeout(700);
   const rs = await S(); ok(rs.s === snap.s && rs.l === snap.l && rs.t === snap.t && rs.land === snap.land, 'session restored after reload'); ok((await toastText()).includes('wiederhergestellt'), 'restore toast');
   ok(await p.locator('#intro').count() === 0, 'welcome card not shown again');
@@ -185,6 +185,122 @@ const P = (x, y) => [OX + x, OY + y];
     const f = path.join(OUT, name + '.png'); await d.saveAs(f); const buf = fs.readFileSync(f);
     ok(buf.length > 2000 && buf.slice(1, 4).toString() === 'PNG', `${action}: ${buf.length} bytes, ${buf.readUInt32BE(16)}x${buf.readUInt32BE(20)}`);
   }
+
+  // =====================================================================================
+  // ---- 32 sprites, all images load ----
+  ok(await p.evaluate(() => __map.SPRITES.length === 32 && __map.SPRITES.every(k => k.img.complete && k.img.naturalWidth > 0)), 'all 32 sprite images load');
+  await p.click('[data-action=new]'); await frame();
+  const dims = await p.evaluate(() => ({ w: __map.view.w, h: __map.view.h }));
+  const at = (dx, dy) => [OX + dims.w / 2 + dx, OY + dims.h / 2 + dy];
+  await p.evaluate(() => { __map.cam.x = 8192; __map.cam.y = 8192; __map.cam.zoom = 1; });
+
+  // ---- brush places matching sprites (one undo step) ----
+  await p.evaluate(() => { __map.cam.zoom = 0.4; __map.ui.radiusPx = 60; });
+  await p.keyboard.press('b'); await frame(); await p.click('[data-terrain="2"]');
+  ok(await p.locator('[data-prop=autofill]').count() === 1 && await p.locator('[data-biome]').count() === 4, 'brush panel offers autofill and 4 biomes');
+  await p.click('[data-prop=autofill]'); ok(await p.evaluate(() => __map.ui.autofill), 'autofill switched on');
+  await p.mouse.move(...at(-150, 0)); await p.mouse.down(); await p.mouse.move(...at(100, 0), { steps: 12 }); await p.mouse.up();
+  const af = await p.evaluate(() => ({ n: __map.doc.sprites.length, kinds: [...new Set(__map.doc.sprites.map(s => s.kind))].sort().join(','), land: [...__map.doc.terrain.chunks.values()].reduce((n, ch) => n + ch.data.filter(v => v === 2).length, 0) }));
+  ok(af.n >= 15 && af.land > 0 && /^(bush,|pine,|tree,?)*/.test(af.kinds) && af.kinds.split(',').every(k => ['tree', 'pine', 'bush'].includes(k)), `forest brush placed ${af.n} sprites (${af.kinds})`);
+  await p.keyboard.press('Control+z'); const af2 = await S(); ok(af2.s === 0 && af2.land === 0, 'one undo removes terrain and sprites together');
+  await p.keyboard.press('Control+y'); const af3 = await S(); ok(af3.s === af.n && af3.land > 0, 'redo brings both back');
+  await p.click('[data-biome=wueste]'); await p.click('[data-terrain="1"]');
+  await p.mouse.move(...at(-150, 200)); await p.mouse.down(); await p.mouse.move(...at(100, 200), { steps: 12 }); await p.mouse.up();
+  const dk = await p.evaluate(() => [...new Set(__map.doc.sprites.slice(-40).map(s => s.kind))]); ok(dk.some(k => ['dune', 'cactus'].includes(k)), 'desert biome paints dunes and cacti: ' + dk);
+  await p.click('[data-prop=autofill]'); await p.click('[data-action=new]'); await frame();
+  await p.evaluate(() => { __map.cam.x = 8192; __map.cam.y = 8192; __map.cam.zoom = 1; __map.ui.radiusPx = 40; });
+
+  // ---- selection frame, groups, locks ----
+  await p.evaluate(() => { for (const [dx, dy] of [[-200, 0], [-100, 0], [0, 0], [100, 100], [200, 100]]) __map.doc.sprites.push({ id: __map.doc.id(), kind: 'tree', x: 8192 + dx, y: 8192 + dy, rot: 0, scale: 1 }); });
+  await tool('select'); await p.keyboard.press('Escape');
+  await p.mouse.move(...at(-260, -80)); await p.mouse.down(); await p.mouse.move(...at(60, 20), { steps: 8 }); await frame();
+  ok(await p.evaluate(() => !!__map.ui.marquee), 'selection frame is drawn while dragging'); await p.mouse.up(); await frame();
+  ok(await p.evaluate(() => __map.ui.multi.length) === 3, 'selection frame picks 3 objects');
+  ok(await p.locator('[data-action=group]').count() === 1 && (await p.locator('#props h3').first().textContent()).includes('3 Objekte'), 'panel shows multi selection');
+  await p.keyboard.press('Control+g'); await frame();
+  const gid = await p.evaluate(() => [...new Set(__map.doc.sprites.filter(s => s.group).map(s => s.group))]);
+  ok(gid.length === 1 && await p.evaluate(() => __map.doc.sprites.filter(s => s.group).length) === 3, 'Strg+G groups the 3 objects');
+  await p.keyboard.press('Escape'); await click(0, 0); // dummy: click goes to canvas origin; reselect below
+  await p.mouse.click(...at(-100, 0)); await frame();
+  ok(await p.evaluate(() => __map.ui.multi.length) === 3, 'clicking one member selects the whole group');
+  const x0s = await p.evaluate(() => __map.doc.sprites.slice(0, 3).map(s => s.x));
+  await p.mouse.move(...at(-100, 0)); await p.mouse.down(); await p.mouse.move(...at(-50, 30), { steps: 6 }); await p.mouse.up();
+  const x1s = await p.evaluate(() => __map.doc.sprites.slice(0, 3).map(s => s.x)); ok(x1s.every((x, i) => Math.abs(x - x0s[i] - 50) < 1.5), 'group moves together');
+  await p.keyboard.press('Control+z'); ok((await p.evaluate(() => __map.doc.sprites.slice(0, 3).map(s => s.x))).every((x, i) => Math.abs(x - x0s[i]) < 1e-6), 'undo moves the group back');
+  await p.keyboard.press('Escape'); await p.keyboard.down('Alt'); await p.mouse.click(...at(-100, 0)); await p.keyboard.up('Alt'); await frame();
+  ok(await p.evaluate(() => !!__map.ui.sel && __map.ui.multi.length === 0), 'Alt+click picks a single group member');
+  await p.keyboard.press('Escape'); await p.mouse.click(...at(-200, 0)); await p.keyboard.press('Control+Shift+g'); await frame();
+  ok(await p.evaluate(() => __map.doc.sprites.every(s => !s.group)), 'Strg+Umschalt+G dissolves the group');
+  // shift-click adds
+  await p.keyboard.press('Escape'); await p.mouse.click(...at(100, 100)); await p.keyboard.down('Shift'); await p.mouse.click(...at(200, 100)); await p.keyboard.up('Shift'); await frame();
+  ok(await p.evaluate(() => __map.ui.multi.length) === 2, 'Umschalt+Klick extends the selection');
+  await p.keyboard.press('Control+d'); await frame(); ok(await p.evaluate(() => __map.doc.sprites.length) === 7, 'duplicating a multi selection copies all');
+  await p.keyboard.press('Delete'); await frame(); ok(await p.evaluate(() => __map.doc.sprites.length) === 5, 'delete removes the whole multi selection');
+  // lock one object
+  await p.keyboard.press('Escape'); await p.mouse.click(...at(200, 100)); await frame(); await p.click('[data-action=lock]'); await frame();
+  ok(await p.evaluate(() => __map.doc.sprites.filter(s => s.locked).length === 1 && !__map.ui.sel), 'object locked and deselected');
+  await p.mouse.click(...at(200, 100)); await frame(); ok(await p.evaluate(() => !__map.ui.sel && __map.ui.multi.length === 0), 'locked object cannot be selected');
+  await tool('erase'); await p.evaluate(() => { __map.ui.radiusPx = 80; }); await p.mouse.move(...at(150, 100)); await p.mouse.down(); await p.mouse.move(...at(250, 100), { steps: 6 }); await p.mouse.up();
+  ok(await p.evaluate(() => __map.doc.sprites.some(s => s.locked)), 'eraser spares locked objects'); await tool('select');
+  ok(await p.locator('[data-action=unlock-all]').isVisible(), '"Alle entsperren" appears'); await p.click('[data-action=unlock-all]'); await frame();
+  ok(await p.evaluate(() => __map.doc.sprites.every(s => !s.locked)), 'unlock all');
+  // layer lock
+  await p.click('[data-lock=sprites]'); await p.mouse.click(...at(-200, 0)); await frame(); ok(await p.evaluate(() => !__map.ui.sel), 'locked layer: nothing selectable');
+  await tool('sprite'); const nb = (await S()).s; await p.mouse.click(...at(0, -150)); await frame(); ok((await S()).s === nb && (await toastText()).includes('gesperrt'), 'locked layer: placing is refused with a hint');
+  await p.click('[data-lock=sprites]'); await p.mouse.click(...at(0, -150)); await frame(); ok((await S()).s === nb + 1, 'unlocked layer accepts sprites again');
+  await tool('select'); await p.keyboard.press('Escape');
+  // group + lock survive save/load
+  await p.evaluate(() => { const a = __map.doc.sprites; a[0].group = 99; a[1].group = 99; a[2].locked = true; });
+  const rt = await p.evaluate(() => { const t = __map.doc.serialize(); __map.doc.load(t); const a = __map.doc.sprites; return [a[0].group, a[1].group, a[2].locked]; }); ok(rt[0] === 99 && rt[1] === 99 && rt[2] === true, 'groups and locks round-trip through JSON');
+  ok(await p.evaluate(() => { try { __map.doc.load(JSON.stringify({ ...JSON.parse(__map.doc.serialize()), sprites: [{ id: 1, kind: 'tree', x: 1, y: 1, rot: 0, scale: 1, group: -3, locked: 'yes' }] })); return __map.doc.sprites[0].group === undefined && __map.doc.sprites[0].locked === undefined; } catch { return false; } }), 'invalid group/lock values are dropped on load');
+  await p.evaluate(() => { for (const x of __map.doc.sprites) { delete x.group; delete x.locked; } });
+
+  // ---- templates ----
+  for (const t of await p.evaluate(() => __map.TEMPLATES.map(t => t.id))) {
+    await p.click('[data-action=templates]'); await p.waitForSelector(`[data-template=${t}]`); await p.click(`[data-template=${t}]`); await p.waitForTimeout(900);
+    const st = await S(); ok(st.s > 25 && st.l >= 2 && st.t >= 3 && st.land > 5000, `template ${t}: ${st.s} sprites, ${st.l} lines, ${st.t} labels`);
+    await p.evaluate(() => { __map.ui.lod = true; }); await p.waitForTimeout(500); await p.screenshot({ path: path.join(OUT, `tpl-${t}.png`) });
+  }
+  ok(await p.evaluate(() => { const ks = new Set(__map.doc.sprites.map(s => s.kind)); return ['castle', 'bridge', 'lighthouse', 'tent'].every(k => ks.has(k)); }), 'harbour template uses the new sprites');
+  await p.click('[data-template=archipel]').catch(() => {}); // dialog is closed: no-op
+
+  // ---- export: overlapping labels are moved, never dropped ----
+  await p.evaluate(() => { __map.doc.labels.length = 0; const L = (text, size) => ({ id: __map.doc.id(), text, x: 8192, y: 8192, size, rot: 0, minZoom: 0, maxZoom: 99 }); __map.doc.labels.push(L('Kontinent', 300), L('Region', 100), L('Ort', 30)); });
+  const sp = await p.evaluate(() => { const r = __map.renderWhole(); return { moved: r.moved, labels: __map.doc.labels.length }; }); ok(sp.moved === 2 && sp.labels === 3, `export moves ${sp.moved} overlapping labels, keeps all ${sp.labels}`);
+  const [dl2] = await Promise.all([p.waitForEvent('download'), p.click('[data-action=export-whole]')]); await dl2.saveAs(path.join(OUT, 'labels-whole.png')); await p.waitForTimeout(700);
+  ok((await toastText()).includes('verschoben'), 'export tells that labels were moved');
+  await p.evaluate(() => { __map.doc.labels.length = 0; });
+
+  // ---- two-finger pinch zooms, one finger still works ----
+  await p.click('[data-action=new]'); await frame(); await p.evaluate(() => { __map.cam.x = 8192; __map.cam.y = 8192; __map.cam.zoom = 0.5; });
+  const cdp = await ctx.newCDPSession(p), [cx, cy] = at(0, 0), tp = (id, x, y) => ({ x, y, id });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [tp(1, cx - 50, cy), tp(2, cx + 50, cy)] });
+  for (let i = 1; i <= 6; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [tp(1, cx - 50 - i * 10, cy), tp(2, cx + 50 + i * 10, cy)] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await frame();
+  const zz = await p.evaluate(() => __map.cam.zoom); ok(zz > 0.5 * 1.8 && zz < 0.5 * 2.4, `pinch doubled the zoom: ${zz.toFixed(2)}`);
+  await tool('sprite'); const n0 = (await S()).s;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [tp(1, cx, cy)] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await frame();
+  ok((await S()).s === n0 + 1, 'a single finger tap places a sprite'); await tool('select');
+
+  // ---- phone layout ----
+  const mctx = await b.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }), mp = await mctx.newPage();
+  const merrs = []; mp.on('pageerror', e => merrs.push(e.message)); mp.on('console', m => m.type() === 'error' && merrs.push(m.text()));
+  await mp.goto(URL); await mp.waitForTimeout(700);
+  const lay = await mp.evaluate(() => { const r = document.getElementById('canvaswrap').getBoundingClientRect(), sd = document.getElementById('side').getBoundingClientRect(); return { sw: document.documentElement.scrollWidth, iw: innerWidth, ch: r.height, cw: r.width, sideTop: sd.top, sideH: sd.height }; });
+  ok(lay.sw <= lay.iw && lay.ch > 250 && lay.cw > 250 && lay.sideH > 80, `phone layout fits: canvas ${Math.round(lay.cw)}x${Math.round(lay.ch)}, panel ${Math.round(lay.sideH)} px high`);
+  await mp.tap('button[data-tool=sprite]'); await mp.waitForTimeout(150); await mp.tap('#canvaswrap', { position: { x: 150, y: 150 } }); await mp.waitForTimeout(150);
+  ok(await mp.evaluate(() => __map.doc.sprites.length) === 1, 'tapping places a sprite on a phone'); await mp.screenshot({ path: path.join(OUT, 'phone.png') });
+  ok(merrs.length === 0, 'phone: no console errors ' + JSON.stringify(merrs)); await mctx.close();
+
+  // ---- big maps survive a reload (IndexedDB, far beyond the 5 MB of localStorage) ----
+  await p.click('[data-action=new]'); await frame(); await tool('select');
+  await p.evaluate(() => { const a = __map.doc.sprites; for (let i = 0; i < 130000; i++) a.push({ id: __map.doc.id(), kind: 'tree', x: 4000 + (i % 400) * 30, y: 4000 + Math.floor(i / 400) * 30, rot: 0, scale: 1 }); });
+  await tool('sprite'); await p.mouse.click(...at(0, 0)); await p.waitForTimeout(2200);                                   // the click is a history step, so autosave runs
+  const big = await p.evaluate(() => new Promise(res => { const r = indexedDB.open('dnd-map-creator', 1); r.onsuccess = () => { const q = r.result.transaction('kv').objectStore('kv').get('autosave'); q.onsuccess = () => res({ len: q.result ? q.result.length : 0, ls: localStorage.getItem('dnd-map-creator:autosave') }); }; }));
+  ok(big.len > 6e6 && !big.ls, `autosave holds ${(big.len / 1e6).toFixed(1)} MB in IndexedDB (localStorage would refuse it)`);
+  await p.reload(); await p.waitForFunction(() => window.__map && __map.ready()); await p.waitForTimeout(1200);
+  ok(await p.evaluate(() => __map.doc.sprites.length) === 130001, 'the 130,001-object map is restored after reload'); await p.click('[data-action=new]'); await p.waitForTimeout(1500);
+
   await p.screenshot({ path: path.join(OUT, 'final.png') });
   ok(errs.length === 0, 'no console errors ' + JSON.stringify(errs));
   console.log('output:', OUT); await b.close(); process.exit(fails ? 1 : 0);

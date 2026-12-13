@@ -471,7 +471,7 @@ def arch():
 arch()
 
 # ---- dragons: same pose, recoloured bodies
-def dragon_variant(new, label, repl, world=108, group='Drachen und Ungeheuer', zmax=3):
+def dragon_variant(new, label, repl, world=108, group='Drachen und Ungeheuer', zmax=99):
     recolor('x', new, label, group, repl, world, 0, zmax, src='dragon')
 G_DR = 'Drachen und Ungeheuer'
 dragon_variant('drache_rot', 'Roter Drache', {'#5d9a55': '#c0453a', '#4f7f4a': '#a3362d', '#a4d88a': '#ef8a7a', '#e8d08a': '#f0d9a0', '#8c3a4a': '#6b3a2a', '#5c1f2c': '#3e1f14', '#d97a8e': '#c98a5a', '#8fc27a': '#f0907a', '#c0392b': '#3a2a1d', '#f08a3a': '#ffb040'})
@@ -479,7 +479,7 @@ dragon_variant('drache_eis', 'Eisdrache', {'#5d9a55': '#7fb4d8', '#4f7f4a': '#5c
 dragon_variant('drache_schwarz', 'Schwarzer Drache', {'#5d9a55': '#4a4650', '#4f7f4a': '#34303a', '#a4d88a': '#8d8798', '#e8d08a': '#7a6a5a', '#8c3a4a': '#2d2a36', '#5c1f2c': '#16141c', '#d97a8e': '#6a5f86', '#8fc27a': '#8d8798', '#c0392b': '#c0392b', '#f08a3a': '#b07af0'})
 dragon_variant('drache_gold', 'Goldener Drache', {'#5d9a55': '#d8a93a', '#4f7f4a': '#b8861f', '#a4d88a': '#f8e08a', '#e8d08a': '#f6e8b8', '#8c3a4a': '#b34a2f', '#5c1f2c': '#7a2b1a', '#d97a8e': '#f2a05a', '#8fc27a': '#f8e08a', '#c0392b': '#8a2a1a'})
 dragon_variant('wyrmling', 'Jungdrache', {'#5d9a55': '#d0833a', '#4f7f4a': '#a8602a', '#a4d88a': '#f6c27a', '#e8d08a': '#f6e8b8', '#8c3a4a': '#7a4f9a', '#5c1f2c': '#523370', '#d97a8e': '#b48ad4', '#8fc27a': '#f6c27a'}, world=62)
-META['dragon'] = {'label': 'Grüner Drache', 'group': G_DR, 'min': 0, 'max': 3}
+META['dragon'] = {'label': 'Grüner Drache', 'group': G_DR, 'min': 0, 'max': 99}
 
 def hoard():
     body = mound(150, 96, 112, '#8f8576', '#453d33')
@@ -622,7 +622,7 @@ def boat(name, label, hull_c, sail_c, kind='fisher', world=60):
         parts += ''.join(line(f'M{x} 78 L{x-10} 96', '#7a5530', 2.4) for x in range(24, 100, 12))
         parts += line('M60 18 L60 70', INK, 3.2) + shape('M60 20 C40 28 38 50 42 66 L60 68 Z', '#c0392b', fillp('M42 40 L60 40 L60 48 L42 48 Z', '#f3e4bd'), 2.4) + shape('M60 20 C80 28 82 50 78 66 L60 68 Z', '#c0392b', fillp('M60 40 L78 40 L78 48 L60 48 Z', '#f3e4bd'), 2.4)
         parts += shape('M104 66 L124 60 L124 72 L110 74 Z', '#6c7078', '', 2)
-    put(name, label, G_SH, shadow(60, 98, 54, 4, .12) + parts + f'<path d="M0 92 C20 100 40 100 60 94 C80 100 100 100 120 92 C100 106 80 106 60 100 C40 106 20 106 0 92 Z" fill="#fff" opacity=".55"/>', 124, 112, world, 0, 3)
+    put(name, label, G_SH, shadow(60, 98, 54, 4, .12) + parts + f'<path d="M0 92 C20 100 40 100 60 94 C80 100 100 100 120 92 C100 106 80 106 60 100 C40 106 20 106 0 92 Z" fill="#fff" opacity=".55"/>', 124, 112, world, 0, 99)
 boat('fischerboot', 'Fischerboot', '#9a6638', '#f6ecd0', 'fisher', 54)
 boat('drachenboot', 'Drachenboot', '#8b5a3a', '#c0392b', 'viking', 74)
 boat('galeone', 'Galeone', '#7a4a2a', '#f6ecd0', 'galleon', 92)
@@ -631,13 +631,13 @@ def kraken():
     tent = ''.join(line(f'M{x} 70 C{x-10} 50 {x+14} 40 {x+4} 16 C{x+2} 10 {x+8} 6 {x+12} 10', '#8a4a9a', 9) + line(f'M{x} 70 C{x-10} 50 {x+14} 40 {x+4} 16', '#c58ad4', 2.6, .8) for x in (14, 40, 70, 96)) + ''.join(f'<circle cx="{x}" cy="{y}" r="2" fill="#f3e4bd"/>' for x, y in [(8, 52), (20, 38), (36, 54), (50, 40), (66, 54), (78, 40), (94, 54), (104, 40)])
     head = shape('M30 70 C30 40 50 22 62 22 C74 22 92 40 92 70 C72 78 50 78 30 70 Z', '#8a4a9a', fillp('M62 22 C74 22 92 40 94 72 L62 78 Z', '#000', .22), 3) + f'<circle cx="50" cy="52" r="6" fill="#ffe27a" stroke="{INK}" stroke-width="2"/><circle cx="74" cy="52" r="6" fill="#ffe27a" stroke="{INK}" stroke-width="2"/><circle cx="50" cy="52" r="2.2" fill="{INK}"/><circle cx="74" cy="52" r="2.2" fill="{INK}"/>'
     water = f'<path d="M0 76 C20 68 40 82 62 74 C84 66 100 80 120 74 L120 96 L0 96 Z" fill="#5a8fb0" stroke="{INK}" stroke-width="2.4"/>' + line('M8 82 C24 78 40 86 54 82', '#fff', 1.6, .7)
-    put('kraken', 'Kraken', G_DR, tent + head + water, 124, 104, 92, 0, 3)
+    put('kraken', 'Kraken', G_DR, tent + head + water, 124, 104, 92, 0, 99)
 kraken()
 def whale():
     body = shape('M4 56 C4 34 30 22 62 24 C94 26 112 40 116 58 C96 70 40 72 4 56 Z', '#5a7fa8', fillp('M30 56 C60 64 96 62 116 58 C100 72 44 74 12 62 Z', '#e6eef4', .9) + line('M30 36 C46 28 66 28 82 32', '#9ab8d4', 2.6, .8), 3) + shape('M114 50 C122 40 130 40 134 34 C132 46 130 56 134 62 C126 60 118 62 114 58 Z', '#5a7fa8', '', 2.6) + f'<circle cx="26" cy="44" r="2.4" fill="{INK}"/>'
     spout = line('M60 24 C58 12 52 6 46 2 M60 24 C62 12 68 6 74 2', '#cfe8f6', 3.4) + line('M60 24 L60 4', '#cfe8f6', 3)
     water = f'<path d="M0 62 C20 56 40 68 62 62 C84 56 100 68 120 62 L140 62 L140 80 L0 80 Z" fill="#5a8fb0" opacity=".8"/>' + line('M8 68 C24 64 40 72 54 68', '#fff', 1.6, .7)
-    put('wal', 'Wal', G_DR, spout + body + water, 140, 84, 80, 0, 3)
+    put('wal', 'Wal', G_DR, spout + body + water, 140, 84, 80, 0, 99)
 whale()
 
 # ================================================================== decorations: small ornaments that the map draws into the background
@@ -719,10 +719,10 @@ DECOR = ['deko_gras', 'deko_blumen', 'deko_farn', 'deko_pilze', 'deko_baumstamm'
 # ================================================================== metadata for the original sprites, manifest
 BASE = {  # id: (label, group, min zoom, max zoom)
  'mountain': ('Berg', G_MT, 0, 3), 'range': ('Gebirgskette', G_MT, 0, 1.5), 'hills': ('Hügel', G_MT, 0, 2.5), 'crag': ('Felsmassiv', G_MT, 0, 2.5), 'rock': ('Fels', G_MT, .8, 99),
- 'tree': ('Laubbaum', G_NAT, .26, 99), 'pine': ('Nadelbaum (rund)', G_NAT, .26, 99), 'bush': ('Busch', G_NAT, 1.2, 99), 'waves': ('Wellen', 'Hafen und Schiffe', .2, 3),
+ 'tree': ('Laubbaum', G_NAT, .26, 99), 'pine': ('Nadelbaum (rund)', G_NAT, .26, 99), 'bush': ('Busch', G_NAT, 1.2, 99), 'waves': ('Wellen', 'Hafen und Schiffe', .2, 99),
  'town': ('Dorf (Symbol)', G_LM, 0, 0.8), 'castle': ('Burg', G_LM, 0, 99), 'tower': ('Turm', G_LM, .5, 99), 'walls': ('Stadtmauer (Stück)', G_LM, .8, 99), 'church': ('Kirche', G_LM, 1.0, 99),
  'windmill': ('Windmühle', 'Hütten und Höfe', .8, 99), 'house': ('Haus (einfach)', 'Hütten und Höfe', 1.2, 99), 'cottage': ('Kate', 'Hütten und Höfe', 1.2, 99), 'barn': ('Scheune', 'Hütten und Höfe', 1.2, 99),
- 'ship': ('Segelschiff', G_SH, 0, 3), 'serpent': ('Seeschlange', G_DR, 0, 3), 'dragon': ('Grüner Drache', G_DR, 0, 3), 'compass': ('Kompassrose', 'Plätze und Stadtmöbel', 0, 99),
+ 'ship': ('Segelschiff', G_SH, 0, 99), 'serpent': ('Seeschlange', G_DR, 0, 99), 'dragon': ('Grüner Drache', G_DR, 0, 99), 'compass': ('Kompassrose', 'Plätze und Stadtmöbel', 0, 99),
  'dune': ('Düne', G_DE, 0, 2.5), 'palm': ('Palme', G_DE, .26, 99), 'cactus': ('Kaktus', G_DE, .4, 99), 'snowpine': ('Schneetanne (rund)', G_NAT, .26, 99), 'deadtree': ('Toter Baum', G_NAT, .4, 99),
  'swamp': ('Sumpf', G_NAT, .3, 99), 'bridge': ('Brücke', G_SH, .8, 99), 'ruin': ('Ruine', G_LM, .5, 99), 'tent': ('Zelt', 'Hütten und Höfe', .8, 99), 'lighthouse': ('Leuchtturm', G_LM, .3, 99),
 }

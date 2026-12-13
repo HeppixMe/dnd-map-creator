@@ -28,7 +28,7 @@ const ZOOM_MIN = 0.03, ZOOM_MAX = 12;
 const ui: UIState = {
   tool: 'select', terrain: 1, radiusPx: 40, kind: 'tanne', scatter: false, lineType: 'river', level: 'region',
   sel: null, hover: null, draft: null, cursor: null, multi: [], marquee: null, density: 1,
-  layers: { terrain: true, lines: true, sprites: true, labels: true }, lod: true,
+  layers: { terrain: true, decor: true, lines: true, sprites: true, labels: true }, lod: true,
   locks: { terrain: false, lines: false, sprites: false, labels: false }, autofill: false, forest: 'nadel', spriteQuery: '',
   city: { kind: 'monarchie', culture: 'mittel', density: 1, wall: true, seed: 1, name: '', replace: true },
 };
@@ -44,7 +44,7 @@ function resize() {
 new ResizeObserver(resize).observe(wrap); addEventListener('resize', resize); resize();
 
 let anim: { t0: number; dur: number; from: Cam; to: Cam } | null = null;
-function animateTo(to: Cam, dur = 260) { anim = { t0: performance.now(), dur, from: { ...cam }, to }; }
+function animateTo(to: Cam, dur = 260) { wheelT = null; anim = { t0: performance.now(), dur, from: { ...cam }, to }; }
 const zoomBy = (f: number) => animateTo({ x: cam.x, y: cam.y, zoom: clampZoom(cam.zoom * f) });
 const zoomTo = (z: number) => animateTo({ x: cam.x, y: cam.y, zoom: clampZoom(z) });
 function fitCam(): Cam {
@@ -52,6 +52,15 @@ function fitCam(): Cam {
   return { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, zoom: clampZoom(0.88 * Math.min(view.w / Math.max(1, b.x1 - b.x0), view.h / Math.max(1, b.y1 - b.y0))) };
 }
 const fit = () => animateTo(fitCam(), 400);
+let wheelT: { zoom: number; sx: number; sy: number; t: number } | null = null;     // smooth mouse-wheel zoom: target zoom + the screen point that stays fixed
+function stepWheel() {
+  if (!wheelT) return;
+  const now = performance.now(), dt = Math.min(0.05, (now - wheelT.t) / 1000); wheelT.t = now;
+  const lz = Math.log(cam.zoom), d = Math.log(wheelT.zoom) - lz, before = toWorld(wheelT.sx, wheelT.sy);
+  cam.zoom = Math.abs(d) < 0.002 ? wheelT.zoom : Math.exp(lz + d * (1 - Math.exp(-dt * 14)));
+  const after = toWorld(wheelT.sx, wheelT.sy); cam.x += before.x - after.x; cam.y += before.y - after.y;
+  if (cam.zoom === wheelT.zoom) wheelT = null;
+}
 function stepAnim() {
   if (!anim) return;
   const t = Math.min(1, (performance.now() - anim.t0) / anim.dur), e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
@@ -345,9 +354,8 @@ const pinchState = () => { const [a, b] = [...pointers.values()]; return { d: Ma
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('wheel', e => {
   e.preventDefault(); anim = null;
-  const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY, before = toWorld(e.clientX, e.clientY);
-  cam.zoom = clampZoom(cam.zoom * Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0015)));
-  const after = toWorld(e.clientX, e.clientY); cam.x += before.x - after.x; cam.y += before.y - after.y;
+  const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+  wheelT = { zoom: clampZoom((wheelT?.zoom ?? cam.zoom) * Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0015))), sx: e.clientX, sy: e.clientY, t: wheelT?.t ?? performance.now() };
 }, { passive: false });
 
 function startPaint(w: { x: number; y: number }, base: { lx: number; ly: number }) {
@@ -597,6 +605,7 @@ function stateSig() {
 }
 
 function frame() {
+  stepWheel(); if (wheelT) needsRender = true;
   stepAnim(); if (anim) needsRender = true;
   const sig = stateSig(); if (sig !== lastSig) { lastSig = sig; needsRender = true; }
   if (needsRender) {

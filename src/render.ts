@@ -4,6 +4,7 @@ import { bitmap, spriteById, worldSize } from './sprites';
 import { CELL, SEA_RGB } from './terrain';
 import type { Layers } from './types';
 import { look } from './look';
+import { drawDecor, DECOR_MIN_ZOOM } from './decor';
 
 export type SelObj = { type: 'sprite'; obj: Sprite } | { type: 'line'; obj: Line } | { type: 'label'; obj: Label };
 export type Sel = SelObj | null;
@@ -19,8 +20,16 @@ export interface Overlay {
   ring: number | null;                  // brush radius in screen px
 }
 
-export const ALL_LAYERS: Layers = { terrain: true, lines: true, sprites: true, labels: true };
+export const ALL_LAYERS: Layers = { terrain: true, decor: true, lines: true, sprites: true, labels: true };
 export const visible = (min: number, max: number, z: number) => z >= min && z < max;
+/** Opacity for an object that lives between zoom min and max: it fades in/out over a zoom factor of 1.25 on either side of each limit instead of popping. */
+const FADE = 1.25, sstep = (t: number) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+export function fadeAlpha(min: number, max: number, z: number): number {
+  let a = 1; const span = Math.log(FADE * FADE);
+  if (min > 0) a *= sstep(Math.log(z / (min / FADE)) / span);
+  if (max < 90) a *= 1 - sstep(Math.log(z / (max / FADE)) / span);
+  return a;
+}
 
 export const LINE_STYLE = LINE_DEF;
 
@@ -266,17 +275,18 @@ function viaBuffer(ctx: CanvasRenderingContext2D, key: string, W: number, H: num
   fn(b, k);
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false; ctx.drawImage(c, 0, 0, bw * pxs, bh * pxs); ctx.restore();
 }
-function drawLines(ctx: CanvasRenderingContext2D, doc: Doc, z: number, showAll: boolean) {
-  const byType = new Map<string, Line[]>();
-  for (const l of doc.lines) { if (!LINE_DEF[l.type] || !(showAll || z >= LINE_DEF[l.type].minZoom)) continue; (byType.get(l.type) ?? byType.set(l.type, []).get(l.type)!).push(l); }
-  for (const t of LINE_ORDER) for (const l of byType.get(t) ?? []) drawLine(ctx, l, z);
+function drawLines(ctx: CanvasRenderingContext2D, doc: Doc, z: number, showAll: boolean, zv = z) {   // z = drawing scale, zv = real zoom (they differ in the pixel look)
+  const byType = new Map<string, Line[]>(), alpha = (t: string) => showAll ? 1 : fadeAlpha(LINE_DEF[t].minZoom, 99, zv);
+  for (const l of doc.lines) { if (!LINE_DEF[l.type] || alpha(l.type) < 0.02) continue; (byType.get(l.type) ?? byType.set(l.type, []).get(l.type)!).push(l); }
+  for (const t of LINE_ORDER) { const a = byType.has(t) ? alpha(t) : 1; ctx.globalAlpha = a; for (const l of byType.get(t) ?? []) drawLine(ctx, l, z); }
+  ctx.globalAlpha = 1;
 }
 
 /** Options: ov = editor overlays (omitted for exports), showAll = ignore zoom ranges, layers = visibility toggles. */
 export interface RenderOpts { ov?: Overlay; showAll?: boolean; layers?: Layers; labelOffsets?: Map<Label, [number, number]> }
 export function render(ctx: CanvasRenderingContext2D, doc: Doc, cam: Cam, W: number, H: number, dpr: number, opts: RenderOpts = {}): boolean {
   const { ov, showAll = false, layers = ALL_LAYERS, labelOffsets } = opts;
-  const z = cam.zoom, vis_ = (min: number, max: number) => showAll || visible(min, max, z);
+  const z = cam.zoom, vis_ = (min: number, max: number) => showAll || visible(min, max, z), fa = (min: number, max: number) => showAll ? 1 : fadeAlpha(min, max, z);
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.setLineDash([]);
   ctx.fillStyle = `rgb(${SEA_RGB[0]},${SEA_RGB[1]},${SEA_RGB[2]})`; ctx.fillRect(0, 0, W * dpr, H * dpr);
   ctx.setTransform(z * dpr, 0, 0, z * dpr, (W / 2 - cam.x * z) * dpr, (H / 2 - cam.y * z) * dpr);
@@ -284,14 +294,16 @@ export function render(ctx: CanvasRenderingContext2D, doc: Doc, cam: Cam, W: num
   let pending = false;
   if (layers.terrain) pending = doc.terrain.draw(ctx, { x0, y0, x1, y1 }, z * dpr * CELL, ov ? 10 : Infinity, look.pixel);
 
+  if (layers.terrain && layers.decor) drawDecor(ctx, doc.terrain, { x0, y0, x1, y1 }, z, dpr, fa(DECOR_MIN_ZOOM, 99));
+
   if (layers.lines) {
     const pxs = look.pixel ? look.artPx * z * dpr : 0;               // device pixels per art pixel
-    if (pxs > 1.6) viaBuffer(ctx, 'lines', W, H, dpr, cam, z, pxs, (b, k) => drawLines(b, doc, k, showAll));   // pixel look: draw small, blow up without smoothing
-    else drawLines(ctx, doc, z, showAll);
+    if (pxs > 1.6) viaBuffer(ctx, 'lines', W, H, dpr, cam, z, pxs, (b, k) => drawLines(b, doc, k, showAll, z));   // pixel look: draw small, blow up without smoothing
+    else drawLines(ctx, doc, z, showAll, z);
   }
 
   const vis = !layers.sprites ? [] : doc.sprites.filter(s => {
-    const k = spriteById(s.kind); if (!k || !vis_(k.minZoom, k.maxZoom)) return false;
+    const k = spriteById(s.kind); if (!k || fa(k.minZoom, k.maxZoom) < 0.02) return false;
     const m = Math.max(k.w, k.h) * k.k * s.scale;
     return s.x > x0 - m && s.x < x1 + m && s.y > y0 - m && s.y < y1 + m;
   }).sort((a, b) => a.y - b.y);
@@ -299,12 +311,13 @@ export function render(ctx: CanvasRenderingContext2D, doc: Doc, cam: Cam, W: num
   for (const s of vis) {
     const k = spriteById(s.kind), { w, h } = worldSize(k, s.scale);
     if (!k.img.complete || !k.img.naturalWidth) continue;
+    ctx.globalAlpha = fa(k.minZoom, k.maxZoom);
     ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot); ctx.drawImage(bitmap(k, w * z * dpr), -w / 2, -h / 2, w, h); ctx.restore();
   }
-  ctx.imageSmoothingEnabled = true;
+  ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = true;
   if (doc.frame && layers.terrain) drawFrame(ctx, doc.frame, z, { x0, y0, x1, y1 });
   if (layers.labels) {
-    const drawAll = (c: CanvasRenderingContext2D) => { for (const l of doc.labels) if (vis_(l.minZoom, l.maxZoom)) { const off = labelOffsets?.get(l); drawLabel(c, off ? { ...l, x: l.x + off[0], y: l.y + off[1] } : l); } };
+    const drawAll = (c: CanvasRenderingContext2D) => { for (const l of doc.labels) { const a = fa(l.minZoom, l.maxZoom); if (a < 0.02) continue; const off = labelOffsets?.get(l); c.globalAlpha = a; drawLabel(c, off ? { ...l, x: l.x + off[0], y: l.y + off[1] } : l); c.globalAlpha = 1; } };
     const lpx = look.pixel ? look.artPx * 1.6 * z * dpr : 0;           // text pixels are a bit bigger than sprite pixels so the letters stay readable
     if (lpx > 1.6) viaBuffer(ctx, 'labels', W, H, dpr, cam, z, lpx, b => drawAll(b)); else drawAll(ctx);
   }

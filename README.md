@@ -115,8 +115,12 @@ Der Test deckt Zoom, Terrain, Sprites, Linien, Texte, Undo/Redo, Gruppen und Spe
 
 ## Assets
 
-Sprites: 214 eigene Pixel-Art-Sprites (PNG, CC0), erzeugt von `tools/make_sprites.py`, `tools/spritelib_buildings.py` und `tools/make_sprites_ext.py` (50 Wohnhäuser in fünf Kulturen, 35 Läden, Hütten, Wahrzeichen, Tannen und Waldflächen, Berge, Drachen, Schiffe …). Grundbestand: Berge, Hügel, Dünen, Laub-, Nadel-, Schnee-, Palm- und tote Bäume, Kaktus, Sumpf, Dorf, Burg, Turm, Mauer, Kirche, Mühle, Häuser, Zelt, Ruine, Brücke, Leuchtturm, Schiff, Seeschlange, Drache, Kompass. Kein Fremd-Asset im Repository, Details in [ASSETS.md](ASSETS.md).
-Eigene Sprites ergänzt man in `tools/make_sprites_ext.py` und baut sie mit `tools/build_sprites.sh` (Vektorzeichnung → Pixel-Art-PNG in `public/sprites`, schreibt auch `src/sprites.json` mit Name, Gruppe und Zoombereich). Wer fertige PNGs hat, legt sie direkt in `public/sprites` und trägt sie in `src/sprites.json` ein.
+Sprites: 234 eigene Sprites (CC0) in zwei Looks: hochdetaillierte Vektorgrafiken (Standard, `public/sprites/vector`) und Pixel-Art (`public/sprites/pixel`). Erzeugt von `tools/make_sprites.py`, `tools/spritelib_buildings.py` und `tools/make_sprites_ext.py` (50 Wohnhäuser in fünf Kulturen, 35 Läden, Hütten, Wahrzeichen, Tannen und Waldflächen, Berge, Drachen, Schiffe …). Grundbestand: Berge, Hügel, Dünen, Laub-, Nadel-, Schnee-, Palm- und tote Bäume, Kaktus, Sumpf, Dorf, Burg, Turm, Mauer, Kirche, Mühle, Häuser, Zelt, Ruine, Brücke, Leuchtturm, Schiff, Seeschlange, Drache, Kompass. Kein Fremd-Asset im Repository, Details in [ASSETS.md](ASSETS.md).
+Eigene Sprites ergänzt man in `tools/make_sprites_ext.py` und baut sie mit `tools/build_sprites.sh` (Vektorzeichnung → beide Looks unter `public/sprites`, schreibt auch `src/sprites.json` mit Name, Gruppe und Zoombereich). Wer fertige PNGs hat, legt sie direkt in `public/sprites` und trägt sie in `src/sprites.json` ein.
+
+**Verzierungen:** Gras, Blumen, Farn, Pilze, Felsbrocken, Sandriffel, Schneewehen, Schilf, Wellen, Strudel und mehr (20 Motive, Gruppe *Verzierungen*) gehören zum Hintergrund: Sie erscheinen ab etwa 45 % Zoom von selbst auf dem passenden Untergrund (Land, Wald, Gebirge, Wüste, Schnee, Sumpf, offenes Meer), blenden weich ein und sind in Export und Speicherstand immer an derselben Stelle (`src/decor.ts`). Unter *Ebenen* lassen sie sich ausschalten. Dieselben Motive kannst du als normale Sprites platzieren und verschieben.
+
+**Weiches Zoomen:** Objekte, Linien und Beschriftungen blenden an ihren Zoomgrenzen über etwa ±25 % Zoom ein und aus. Das Mausrad zoomt mit Nachlauf.
 
 **Pixel-Look:** Sprites, Terrain, Linien und Beschriftungen (Pixelify Sans, OFL) werden ohne Glättung gezeichnet (`src/look.ts`). Das Terrain hat flache Farbbänder bei 1 Weltenheit pro Pixel. Die Pixelgröße der Linien und Texte bleibt auf dem Bildschirm gleich, die der Sprites und des Terrains wächst beim Zoomen.
 

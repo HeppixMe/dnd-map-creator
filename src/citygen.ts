@@ -90,7 +90,6 @@ export function generateCity(doc: Doc, district: Line, o: CityOpts): CityResult 
   const plazaR = Math.max(kind === 'dorf' ? 16 : 0, Math.min(kind === 'handel' ? R * 0.2 : R * 0.13, 90));
   {
     line(kind === 'dorf' ? 'park' : 'plaza', Array.from({ length: 9 }, (_, i): Pt => [pc[0] + Math.cos(i * Math.PI * 2 / 9) * plazaR * (0.9 + rnd() * 0.2), pc[1] + Math.sin(i * Math.PI * 2 / 9) * plazaR * (0.9 + rnd() * 0.2)]), true);
-    reserve(pc[0], pc[1], plazaR * 0.9);
   }
 
   // ----- street network. Towns: avenues to the gates, 1-2 ring roads that cross every avenue, alleys that join avenue and ring
@@ -210,6 +209,7 @@ export function generateCity(doc: Doc, district: Line, o: CityOpts): CityResult 
     if (R > 120) near(o.culture === 'mittel' ? 'church' : kind0(P.keep.slice(-1)), sc0 * 0.8, pc[0], pc[1], plazaR * 1.1, R * 0.5);
   }
   if (kind !== 'dorf') { near('brunnen', 1, pc[0], pc[1], 4, plazaR * 0.6); near('statue', 1, pc[0], pc[1], plazaR * 0.1, plazaR * 0.7); }
+  reserve(pc[0], pc[1], plazaR * 0.9);                      // from here on the plaza is off limits for houses (its furniture is placed above)
   if (kind !== 'dorf' && kind !== 'magier') near(o.culture === 'mittel' ? 'church' : kind0(P.shops.slice(0, 1)), sc0, pc[0], pc[1], plazaR * 1.2, R * 0.55);
   if (kind === 'festung') for (let i = 0; i < 4; i++) { near('laden_wachhaus', 1, c0[0], c0[1], R * 0.3, R * 0.85); near('laden_schmiede', 1, c0[0], c0[1], R * 0.3, R * 0.8); }
   if (kind === 'hafen') {   // docks: find the shore and put piers, boats, crane and a lighthouse there

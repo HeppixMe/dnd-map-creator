@@ -12,7 +12,7 @@ export const LABEL_LEVELS = {
 } as const;
 export type LabelLevel = keyof typeof LABEL_LEVELS;
 
-export interface Layers { terrain: boolean; lines: boolean; sprites: boolean; labels: boolean }
+export interface Layers { terrain: boolean; decor: boolean; lines: boolean; sprites: boolean; labels: boolean }
 
 export interface UIState {
   tool: Tool;
@@ -22,7 +22,7 @@ export interface UIState {
   sel: Sel; hover: Sel;
   multi: SelObj[];               // two or more selected objects (then `sel` is null)
   marquee: { x0: number; y0: number; x1: number; y1: number } | null;
-  locks: Layers;                 // true = layer is locked (nothing in it can be selected, moved, placed or erased)
+  locks: Omit<Layers, 'decor'>;                 // true = layer is locked (nothing in it can be selected, moved, placed or erased)
   autofill: boolean; forest: ForestKind;   // terrain brush also places matching sprites (forests as spitze Tannen, Laub- or Mischwald)
   city: CityOpts;                // settings of the city generator panel
   spriteQuery: string;           // search box of the sprite palette

@@ -5,14 +5,12 @@ CC0 bevorzugt, CC-BY mit Namensnennung. Kein NC, kein ND, nichts ohne klare Lize
 
 ## Im Repository
 
-**Es steckt kein Fremd-Asset im Repository.** Alle 32 Sprites in `public/sprites/*.svg` sind eigene Arbeit:
-Vektorgrafiken, die `tools/make_sprites.py` im selben Tuschezeichnungs-/Aquarell-Stil erzeugt (Berg, Gebirgskette,
-Hügel, Düne, Fels, Laub-, Nadel-, Schnee-, Palm- und toter Baum, Kaktus, Busch, Sumpf, Stadt, Burg, Turm, Mauer,
-Kirche, Mühle, Haus, Kate, Scheune, Zelt, Ruine, Brücke, Leuchtturm, Schiff, Seeschlange, Drache, Kompassrose, Wellen). Neu erzeugen: `python3 -I tools/make_sprites.py`.
+**Es steckt kein Fremd-Asset im Repository.** Alle 214 Sprites in `public/sprites/*.svg` sind eigene Arbeit:
+Vektorgrafiken im selben Tuschezeichnungs-/Aquarell-Stil, erzeugt von `tools/make_sprites.py` (32 Grundsprites), `tools/spritelib_buildings.py` (parametrische Häuser) und `tools/make_sprites_ext.py` (restliche 182: 50 Wohnhäuser in fünf Kulturen, 35 Läden, Hütten, Wahrzeichen wie Erzmagierturm, Burgen, Zwergenfestung, Weltenbaum, Tannen und Waldflächen, Berge, Hügel, Drachen, Schiffe, Wüsten- und Eisobjekte). Neu erzeugen: `python3 tools/make_sprites_ext.py`.
 
 | Werk | Autor | Lizenz | Stand |
 |---|---|---|---|
-| Sprites in `public/sprites/` und Generator `tools/make_sprites.py` | Projekt-Autoren | CC0 1.0 (zusätzlich wie der Code unter MIT nutzbar) | 2026-12-13 |
+| Sprites in `public/sprites/` und Generatoren in `tools/` | Projekt-Autoren | CC0 1.0 (zusätzlich wie der Code unter MIT nutzbar) | 2026-12-13 |
 
 Auch das Terrain (Küstenlinie, Flachwasser, Wellenlinien) und die Linienstile werden im Code gezeichnet.
 

@@ -18,9 +18,9 @@ Beim ersten Start erklärt eine Karte die Grundschritte, `?` öffnet alle Tasten
 |---|---|---|
 | Auswählen | V | Klick wählt, Ziehen verschiebt. Griffe am Rahmen drehen (Umschalt: 15°-Schritte) und skalieren. Eigenschaften rechts. |
 | Verschieben | H | Ziehen. In jedem Werkzeug auch mit Leertaste, Mitteltaste oder rechter Maustaste. |
-| Terrain | B | Land, Wald, Gebirge malen, "Meer" radiert. Die Pinselgröße gilt am Bildschirm (`[` und `]`). |
+| Terrain | B | Land, Wald, Gebirge, Wüste, Schnee und Sumpf malen, "Meer" radiert. Die Pinselgröße gilt am Bildschirm (`[` und `]`). |
 | Sprites | S | Palette mit Vorschau. Einzeln setzen (mit Vorschau am Mauszeiger) oder streuen (X wechselt den Modus). |
-| Linien | L | Fluss, Straße, Grenze. Klick setzt Punkte, Doppelklick oder Enter beendet, Esc bricht ab. Danach Punkte ziehen, Doppelklick fügt ein oder entfernt. |
+| Linien | L | 19 Typen: Flüsse, Bäche, Kanäle; Pfad, Dreckstraße, Landstraße, Pflaster, Prachtstraße, Gasse; Grenze, Mauer, Palisade, Zaun, Hecke; Flächen (Stadtgebiet, Hügel/Höhenlinien, Acker, Platz, Park). Linien: Klick setzt Punkte, Doppelklick oder Enter beendet, Esc bricht ab. Danach Punkte ziehen, Doppelklick fügt ein oder entfernt. |
 | Text | T | Klick setzt einen Text, du tippst sofort. Stufe Kontinent, Region oder Ort bestimmt Größe und Zoombereich. |
 | Radierer | E | Entfernt Sprites, Texte und Linien unter dem Ring. |
 
@@ -39,18 +39,75 @@ Weitere Kürzel: Strg+Z / Strg+Y (Rückgängig/Wiederholen), Strg+D (duplizieren
 ### Terrain mit Sprites
 Der Terrain-Pinsel kann "Passende Sprites mitmalen": Wald bekommt Bäume, Gebirge Berge, Land je nach **Biom** (Gemäßigt, Nord, Wüste, Sumpf) Büsche, Dünen, Schneetannen oder Sumpfpflanzen. Terrain und Sprites sind zusammen ein Undo-Schritt. Im Streu-Modus der Sprites regelt "Dichte", wie viele pro Zug fallen.
 
+### Stadtgenerator
+1. Werkzeug *Linien* (L), Typ **Stadtgebiet** wählen und das Gebiet mit gedrückter Maustaste frei umranden (Flächen schließen sich selbst). Optional vorher einen **Hügel** (Höhenlinien) zeichnen.
+2. Das Gebiet auswählen, rechts im Kasten *Stadt generieren* Art (Residenzstadt, Handelsstadt, Hafenstadt, Magierstadt, Festungsstadt, Dorf) und Kultur (Menschen, Zwerge, Wüstenvolk, Nordvolk, Elfen) wählen, **Stadt erzeugen**.
+3. Entstehen: Marktplatz, Prachtstraßen zu den Toren, Ringstraße, Gassen, Häuser entlang der Straßen (50 Wohnhäuser, 35 Läden, Hütten), Wahrzeichen (Burg oder Schloss auf dem Hügel, Kathedrale, Akademie, Erzmagierturm …), Felder, Parks, Stadtmauer mit Toren und der Name. Bei Hafenstädten Stege, Schiffe und Kran, wenn das Gebiet ans Meer grenzt.
+4. **Neu würfeln** ersetzt das Ergebnis (ein Undo-Schritt). Alles ist normale Sprites und Linien und danach von Hand änderbar.
+
+### Kartenrahmen
+Unter *Ebenen* → *Kartenrahmen* gibt es einen Pergamentrahmen mit Zierleiste, Eckornamenten und Titelband. Er wird mitgespeichert und mit exportiert.
+
 ### Vorlagen
-Oben unter "Vorlagen": *Insel Eldoria*, *Die Sieben Inseln* (Schnee-, Wüsten- und Sumpfinsel) und *Hafenstadt Salzhafen* (Detailkarte, auf Stadt zoomen).
+Oben unter "Vorlagen": **Insel der vier Königreiche** (Spiegelsee mit Erzmagierturm; Zwerge im Gebirge, Wüstenvolk, Nordvolk im Eis, Elfen im Tannenwald; vier Hauptstädte, acht Dörfer und ein Seehafen, Flüsse, Straßen, Grenzen, Drachen, Rahmen; rund 9500 Sprites), *Insel Eldoria*, *Die Sieben Inseln* (Schnee-, Wüsten- und Sumpfinsel) und *Hafenstadt Salzhafen* (Detailkarte, auf Stadt zoomen).
 
 ### Touch
 Ein Finger bedient das gewählte Werkzeug, zwei Finger zoomen (zusammenziehen) und verschieben die Karte. Auf schmalen Bildschirmen rutscht das Panel unter die Karte.
+
+## Auf dem Raspberry Pi betreiben
+
+Der Editor ist eine statische Seite: Der Pi liefert nur Dateien aus, gerechnet wird im Browser des Geräts, das die Seite öffnet (Laptop, Tablet, Handy im selben Netz).
+
+**Variante A: nginx (empfohlen, dauerhaft)**
+```bash
+# auf dem Rechner mit Node (Pi geht auch, siehe unten)
+npm install && npm run build
+scp -r dist/* pi@raspberrypi.local:/tmp/karte/
+```
+```bash
+# auf dem Pi
+sudo apt install nginx
+sudo cp -r /tmp/karte/* /var/www/html/
+```
+Danach im Netz `http://raspberrypi.local/` öffnen.
+
+**Variante B: ohne Zusatzsoftware (Python ist auf dem Pi schon da)**
+```bash
+cd dist && python3 -m http.server 8080       # Aufruf: http://raspberrypi.local:8080/
+```
+Als Dienst, der beim Booten startet (`/etc/systemd/system/karteneditor.service`, Pfad und Benutzer anpassen):
+```ini
+[Unit]
+Description=Karteneditor
+After=network.target
+
+[Service]
+WorkingDirectory=/home/pi/karte
+ExecStart=/usr/bin/python3 -m http.server 8080
+User=pi
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+```
+```bash
+sudo systemctl enable --now karteneditor
+```
+
+**Direkt auf dem Pi bauen:** geht mit Node 18 oder neuer (`node -v` prüfen, die Version aus `apt` ist oft zu alt, dann NodeSource oder nvm nutzen). Auf einem Pi 3 oder Zero dauert `npm install` einige Minuten, besser auf dem Laptop bauen und `dist/` kopieren.
+
+Gut zu wissen:
+- Die Seite funktioniert aus jedem Unterordner und über http im Heimnetz. Ein https-Zertifikat ist nicht nötig.
+- Karten liegen im Browser des jeweiligen Geräts (IndexedDB), nicht auf dem Pi. Zum Teilen oder Sichern "Speichern" (JSON) nutzen und die Datei auf dem Pi oder per Cloud ablegen.
+- Läuft der Browser auf dem Pi selbst: Ein Pi 4 oder 5 mit 4 GB reicht. Auf kleineren Modellen sind sehr große Karten und "PNG Karte" (bis 50 Megapixel) speicherhungrig, dort besser "PNG Ansicht" nutzen.
+- Getestet ist die Auslieferung aus einem Unterordner mit einem normalen Webserver, nicht auf echter Pi-Hardware.
 
 ## Tests und CI
 
 ```bash
 npm run dev                # Terminal 1
 npm i --no-save playwright # einmalig, falls nicht vorhanden
-npm run test:e2e           # Terminal 2: über 120 Prüfungen im Browser (Chromium)
+npm run test:e2e           # Terminal 2: über 130 Prüfungen im Browser (Chromium)
 ```
 
 Der Test deckt Zoom, Terrain, Sprites, Linien, Texte, Undo/Redo, Gruppen und Sperren, Vorlagen, Export, Pinch-Zoom per Touch, die Handy-Ansicht und einen Autosave von mehreren MB ab.
@@ -58,10 +115,15 @@ Der Test deckt Zoom, Terrain, Sprites, Linien, Texte, Undo/Redo, Gruppen und Spe
 
 ## Assets
 
-Sprites: 32 eigene Vektorgrafiken (SVG, CC0) im einheitlichen Tusche-/Aquarell-Stil, erzeugt von `tools/make_sprites.py`: Berge, Hügel, Dünen, Laub-, Nadel-, Schnee-, Palm- und tote Bäume, Kaktus, Sumpf, Dorf, Burg, Turm, Mauer, Kirche, Mühle, Häuser, Zelt, Ruine, Brücke, Leuchtturm, Schiff, Seeschlange, Drache, Kompass. Kein Fremd-Asset im Repository, Details in [ASSETS.md](ASSETS.md).
-Eigene Sprites ergänzt man im Generator `tools/make_sprites.py` (schreibt SVG und `src/sprites.json`) und in `src/sprites.ts` (Zoombereich).
+Sprites: 214 eigene Vektorgrafiken (SVG, CC0) im einheitlichen Tusche-/Aquarell-Stil, erzeugt von `tools/make_sprites.py`, `tools/spritelib_buildings.py` und `tools/make_sprites_ext.py` (50 Wohnhäuser in fünf Kulturen, 35 Läden, Hütten, Wahrzeichen, Tannen und Waldflächen, Berge, Drachen, Schiffe …). Grundbestand: Berge, Hügel, Dünen, Laub-, Nadel-, Schnee-, Palm- und tote Bäume, Kaktus, Sumpf, Dorf, Burg, Turm, Mauer, Kirche, Mühle, Häuser, Zelt, Ruine, Brücke, Leuchtturm, Schiff, Seeschlange, Drache, Kompass. Kein Fremd-Asset im Repository, Details in [ASSETS.md](ASSETS.md).
+Eigene Sprites ergänzt man in `tools/make_sprites_ext.py` (`python3 tools/make_sprites_ext.py` schreibt SVG und `src/sprites.json` mit Name, Gruppe und Zoombereich).
+
+**Inspiration (nur Ideen, kein Code übernommen):** der Stadtaufbau (Marktplatz, Tore, Ringstraße) orientiert sich am Look von watabous *Medieval Fantasy City Generator* (https://github.com/watabou/TownGeneratorOS) und an den Straßennetzen von Azgaars *Fantasy Map Generator* (MIT).
 
 ## Grenzen
+
+- Der Stadtgenerator erzeugt eine plausible, aber keine exakt berechnete Stadt: Häuser stehen entlang von Straßen und sind Sprites, keine Grundstücksflächen. Sehr kleine Gebiete bekommen wenige Objekte.
+- Die Sprites sind eigene Arbeit und Geschmackssache. Wer andere will, tauscht die SVGs aus.
 
 - Terrain hat eine feste Auflösung von 4 Weltenheiten pro Zelle. Bei sehr starkem Zoom bleibt die Küste weich, aber nicht feiner.
 - Sehr große Pinselstriche bei weitem Zoom erscheinen zuerst als grobe Vorschau und werden dann in Etappen fein gerendert.

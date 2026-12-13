@@ -2,161 +2,1927 @@
  "mountain": {
   "w": 166,
   "h": 148,
-  "world": 120
+  "world": 120,
+  "label": "Berg",
+  "group": "Berge und Hügel",
+  "min": 0,
+  "max": 3
  },
  "range": {
   "w": 314,
   "h": 180,
-  "world": 270
+  "world": 270,
+  "label": "Gebirgskette",
+  "group": "Berge und Hügel",
+  "min": 0,
+  "max": 1.5
  },
  "hills": {
   "w": 184,
   "h": 88,
-  "world": 110
+  "world": 110,
+  "label": "Hügel",
+  "group": "Berge und Hügel",
+  "min": 0,
+  "max": 2.5
  },
  "tree": {
   "w": 124,
   "h": 146,
-  "world": 34
+  "world": 34,
+  "label": "Laubbaum",
+  "group": "Bäume und Wälder",
+  "min": 0.26,
+  "max": 99
  },
  "pine": {
   "w": 104,
   "h": 150,
-  "world": 28
+  "world": 28,
+  "label": "Nadelbaum (rund)",
+  "group": "Bäume und Wälder",
+  "min": 0.26,
+  "max": 99
  },
  "bush": {
   "w": 102,
   "h": 78,
-  "world": 26
+  "world": 26,
+  "label": "Busch",
+  "group": "Bäume und Wälder",
+  "min": 1.2,
+  "max": 99
  },
  "rock": {
   "w": 102,
   "h": 80,
-  "world": 32
+  "world": 32,
+  "label": "Fels",
+  "group": "Berge und Hügel",
+  "min": 0.8,
+  "max": 99
  },
  "crag": {
   "w": 132,
   "h": 114,
-  "world": 84
+  "world": 84,
+  "label": "Felsmassiv",
+  "group": "Berge und Hügel",
+  "min": 0,
+  "max": 2.5
  },
  "waves": {
   "w": 114,
   "h": 60,
-  "world": 64
+  "world": 64,
+  "label": "Wellen",
+  "group": "Hafen und Schiffe",
+  "min": 0.2,
+  "max": 3
  },
  "house": {
   "w": 114,
   "h": 130,
-  "world": 38
+  "world": 38,
+  "label": "Haus (einfach)",
+  "group": "Hütten und Höfe",
+  "min": 1.2,
+  "max": 99
  },
  "cottage": {
   "w": 128,
   "h": 136,
-  "world": 42
+  "world": 42,
+  "label": "Kate",
+  "group": "Hütten und Höfe",
+  "min": 1.2,
+  "max": 99
  },
  "barn": {
   "w": 136,
   "h": 136,
-  "world": 50
+  "world": 50,
+  "label": "Scheune",
+  "group": "Hütten und Höfe",
+  "min": 1.2,
+  "max": 99
  },
  "church": {
   "w": 144,
   "h": 148,
-  "world": 46
+  "world": 46,
+  "label": "Kirche",
+  "group": "Wahrzeichen und Burgen",
+  "min": 1.0,
+  "max": 99
  },
  "windmill": {
   "w": 126,
   "h": 158,
-  "world": 52
+  "world": 52,
+  "label": "Windmühle",
+  "group": "Hütten und Höfe",
+  "min": 0.8,
+  "max": 99
  },
  "tower": {
   "w": 104,
   "h": 174,
-  "world": 40
+  "world": 40,
+  "label": "Turm",
+  "group": "Wahrzeichen und Burgen",
+  "min": 0.5,
+  "max": 99
  },
  "walls": {
   "w": 158,
   "h": 110,
-  "world": 90
+  "world": 90,
+  "label": "Stadtmauer (Stück)",
+  "group": "Wahrzeichen und Burgen",
+  "min": 0.8,
+  "max": 99
  },
  "castle": {
   "w": 184,
   "h": 174,
-  "world": 120
+  "world": 120,
+  "label": "Burg",
+  "group": "Wahrzeichen und Burgen",
+  "min": 0,
+  "max": 99
  },
  "town": {
   "w": 184,
   "h": 148,
-  "world": 124
+  "world": 124,
+  "label": "Dorf (Symbol)",
+  "group": "Wahrzeichen und Burgen",
+  "min": 0,
+  "max": 1.2
  },
  "ship": {
   "w": 148,
   "h": 150,
-  "world": 76
+  "world": 76,
+  "label": "Segelschiff",
+  "group": "Hafen und Schiffe",
+  "min": 0,
+  "max": 3
  },
  "serpent": {
   "w": 196,
   "h": 126,
-  "world": 96
+  "world": 96,
+  "label": "Seeschlange",
+  "group": "Drachen und Ungeheuer",
+  "min": 0,
+  "max": 3
  },
  "dragon": {
   "w": 196,
   "h": 128,
-  "world": 100
+  "world": 100,
+  "label": "Grüner Drache",
+  "group": "Drachen und Ungeheuer",
+  "min": 0,
+  "max": 3
  },
  "compass": {
   "w": 184,
   "h": 184,
-  "world": 120
+  "world": 120,
+  "label": "Kompassrose",
+  "group": "Plätze und Stadtmöbel",
+  "min": 0,
+  "max": 99
  },
  "dune": {
   "w": 192,
   "h": 88,
-  "world": 110
+  "world": 110,
+  "label": "Düne",
+  "group": "Wüste und Eis",
+  "min": 0,
+  "max": 2.5
  },
  "palm": {
   "w": 144,
   "h": 170,
-  "world": 38
+  "world": 38,
+  "label": "Palme",
+  "group": "Wüste und Eis",
+  "min": 0.26,
+  "max": 99
  },
  "cactus": {
   "w": 100,
   "h": 132,
-  "world": 24
+  "world": 24,
+  "label": "Kaktus",
+  "group": "Wüste und Eis",
+  "min": 0.4,
+  "max": 99
  },
  "snowpine": {
   "w": 104,
   "h": 150,
-  "world": 28
+  "world": 28,
+  "label": "Schneetanne (rund)",
+  "group": "Bäume und Wälder",
+  "min": 0.26,
+  "max": 99
  },
  "deadtree": {
   "w": 120,
   "h": 148,
-  "world": 32
+  "world": 32,
+  "label": "Toter Baum",
+  "group": "Bäume und Wälder",
+  "min": 0.4,
+  "max": 99
  },
  "swamp": {
   "w": 136,
   "h": 88,
-  "world": 74
+  "world": 74,
+  "label": "Sumpf",
+  "group": "Bäume und Wälder",
+  "min": 0.3,
+  "max": 99
  },
  "bridge": {
   "w": 144,
   "h": 88,
-  "world": 90
+  "world": 90,
+  "label": "Brücke",
+  "group": "Hafen und Schiffe",
+  "min": 0.8,
+  "max": 99
  },
  "ruin": {
   "w": 154,
   "h": 144,
-  "world": 84
+  "world": 84,
+  "label": "Ruine",
+  "group": "Wahrzeichen und Burgen",
+  "min": 0.5,
+  "max": 99
  },
  "tent": {
   "w": 124,
   "h": 108,
-  "world": 42
+  "world": 42,
+  "label": "Zelt",
+  "group": "Hütten und Höfe",
+  "min": 0.8,
+  "max": 99
  },
  "lighthouse": {
   "w": 124,
   "h": 164,
-  "world": 46
+  "world": 46,
+  "label": "Leuchtturm",
+  "group": "Wahrzeichen und Burgen",
+  "min": 0.3,
+  "max": 99
+ },
+ "wohn_m1": {
+  "w": 108,
+  "h": 172,
+  "world": 38,
+  "label": "Bürgerhaus 1",
+  "group": "Wohnhäuser Menschen",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_m2": {
+  "w": 110,
+  "h": 142,
+  "world": 39,
+  "label": "Bürgerhaus 2",
+  "group": "Wohnhäuser Menschen",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_m3": {
+  "w": 100,
+  "h": 171,
+  "world": 34,
+  "label": "Bürgerhaus 3",
+  "group": "Wohnhäuser Menschen",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_m4": {
+  "w": 106,
+  "h": 182,
+  "world": 37,
+  "label": "Bürgerhaus 4",
+  "group": "Wohnhäuser Menschen",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_m5": {
+  "w": 118,
+  "h": 152,
+  "world": 42,
+  "label": "Bürgerhaus 5",
+  "group": "Wohnhäuser Menschen",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_m6": {
+  "w": 114,
+  "h": 169,
+  "world": 40,
+  "label": "Bürgerhaus 6",
+  "group": "Wohnhäuser Menschen",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_m7": {
+  "w": 92,
+  "h": 176,
+  "world": 31,
+  "label": "Bürgerhaus 7",
+  "group": "Wohnhäuser Menschen",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_m8": {
+  "w": 110,
+  "h": 167,
+  "world": 39,
+  "label": "Bürgerhaus 8",
+  "group": "Wohnhäuser Menschen",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_m9": {
+  "w": 124,
+  "h": 188,
+  "world": 45,
+  "label": "Bürgerhaus 9",
+  "group": "Wohnhäuser Menschen",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_m10": {
+  "w": 136,
+  "h": 184,
+  "world": 50,
+  "label": "Bürgerhaus 10",
+  "group": "Wohnhäuser Menschen",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_z1": {
+  "w": 102,
+  "h": 126,
+  "world": 35,
+  "label": "Zwergenhaus 1",
+  "group": "Wohnhäuser Zwerge",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_z2": {
+  "w": 98,
+  "h": 166,
+  "world": 33,
+  "label": "Zwergenhaus 2",
+  "group": "Wohnhäuser Zwerge",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_z3": {
+  "w": 112,
+  "h": 115,
+  "world": 40,
+  "label": "Zwergenhaus 3",
+  "group": "Wohnhäuser Zwerge",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_z4": {
+  "w": 102,
+  "h": 184,
+  "world": 35,
+  "label": "Zwergenhaus 4",
+  "group": "Wohnhäuser Zwerge",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_z5": {
+  "w": 110,
+  "h": 171,
+  "world": 39,
+  "label": "Zwergenhaus 5",
+  "group": "Wohnhäuser Zwerge",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_z6": {
+  "w": 102,
+  "h": 162,
+  "world": 35,
+  "label": "Zwergenhaus 6",
+  "group": "Wohnhäuser Zwerge",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_z7": {
+  "w": 116,
+  "h": 136,
+  "world": 41,
+  "label": "Zwergenhaus 7",
+  "group": "Wohnhäuser Zwerge",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_z8": {
+  "w": 96,
+  "h": 141,
+  "world": 33,
+  "label": "Zwergenhaus 8",
+  "group": "Wohnhäuser Zwerge",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_z9": {
+  "w": 106,
+  "h": 158,
+  "world": 37,
+  "label": "Zwergenhaus 9",
+  "group": "Wohnhäuser Zwerge",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_z10": {
+  "w": 124,
+  "h": 182,
+  "world": 45,
+  "label": "Zwergenhaus 10",
+  "group": "Wohnhäuser Zwerge",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_w1": {
+  "w": 92,
+  "h": 100,
+  "world": 31,
+  "label": "Wüstenhaus 1",
+  "group": "Wohnhäuser Wüste",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_w2": {
+  "w": 94,
+  "h": 122,
+  "world": 32,
+  "label": "Wüstenhaus 2",
+  "group": "Wohnhäuser Wüste",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_w3": {
+  "w": 96,
+  "h": 136,
+  "world": 33,
+  "label": "Wüstenhaus 3",
+  "group": "Wohnhäuser Wüste",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_w4": {
+  "w": 84,
+  "h": 144,
+  "world": 27,
+  "label": "Wüstenhaus 4",
+  "group": "Wohnhäuser Wüste",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_w5": {
+  "w": 110,
+  "h": 96,
+  "world": 39,
+  "label": "Wüstenhaus 5",
+  "group": "Wohnhäuser Wüste",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_w6": {
+  "w": 90,
+  "h": 158,
+  "world": 30,
+  "label": "Wüstenhaus 6",
+  "group": "Wohnhäuser Wüste",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_w7": {
+  "w": 100,
+  "h": 130,
+  "world": 34,
+  "label": "Wüstenhaus 7",
+  "group": "Wohnhäuser Wüste",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_w8": {
+  "w": 82,
+  "h": 162,
+  "world": 26,
+  "label": "Wüstenhaus 8",
+  "group": "Wohnhäuser Wüste",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_w9": {
+  "w": 116,
+  "h": 97,
+  "world": 41,
+  "label": "Wüstenhaus 9",
+  "group": "Wohnhäuser Wüste",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_w10": {
+  "w": 94,
+  "h": 182,
+  "world": 32,
+  "label": "Wüstenhaus 10",
+  "group": "Wohnhäuser Wüste",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_n1": {
+  "w": 116,
+  "h": 138,
+  "world": 41,
+  "label": "Nordhaus 1",
+  "group": "Wohnhäuser Nord",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_n2": {
+  "w": 102,
+  "h": 168,
+  "world": 35,
+  "label": "Nordhaus 2",
+  "group": "Wohnhäuser Nord",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_n3": {
+  "w": 142,
+  "h": 142,
+  "world": 53,
+  "label": "Nordhaus 3",
+  "group": "Wohnhäuser Nord",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_n4": {
+  "w": 96,
+  "h": 170,
+  "world": 33,
+  "label": "Nordhaus 4",
+  "group": "Wohnhäuser Nord",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_n5": {
+  "w": 102,
+  "h": 138,
+  "world": 35,
+  "label": "Nordhaus 5",
+  "group": "Wohnhäuser Nord",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_n6": {
+  "w": 100,
+  "h": 172,
+  "world": 34,
+  "label": "Nordhaus 6",
+  "group": "Wohnhäuser Nord",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_n7": {
+  "w": 112,
+  "h": 146,
+  "world": 40,
+  "label": "Nordhaus 7",
+  "group": "Wohnhäuser Nord",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_n8": {
+  "w": 106,
+  "h": 164,
+  "world": 37,
+  "label": "Nordhaus 8",
+  "group": "Wohnhäuser Nord",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_n9": {
+  "w": 96,
+  "h": 190,
+  "world": 33,
+  "label": "Nordhaus 9",
+  "group": "Wohnhäuser Nord",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_n10": {
+  "w": 120,
+  "h": 144,
+  "world": 43,
+  "label": "Nordhaus 10",
+  "group": "Wohnhäuser Nord",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_e1": {
+  "w": 88,
+  "h": 128,
+  "world": 29,
+  "label": "Elfenhaus 1",
+  "group": "Wohnhäuser Elfen",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_e2": {
+  "w": 90,
+  "h": 150,
+  "world": 30,
+  "label": "Elfenhaus 2",
+  "group": "Wohnhäuser Elfen",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_e3": {
+  "w": 100,
+  "h": 122,
+  "world": 34,
+  "label": "Elfenhaus 3",
+  "group": "Wohnhäuser Elfen",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_e4": {
+  "w": 80,
+  "h": 172,
+  "world": 26,
+  "label": "Elfenhaus 4",
+  "group": "Wohnhäuser Elfen",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_e5": {
+  "w": 102,
+  "h": 150,
+  "world": 35,
+  "label": "Elfenhaus 5",
+  "group": "Wohnhäuser Elfen",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_e6": {
+  "w": 86,
+  "h": 126,
+  "world": 28,
+  "label": "Elfenhaus 6",
+  "group": "Wohnhäuser Elfen",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_e7": {
+  "w": 112,
+  "h": 144,
+  "world": 40,
+  "label": "Elfenhaus 7",
+  "group": "Wohnhäuser Elfen",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_e8": {
+  "w": 92,
+  "h": 156,
+  "world": 31,
+  "label": "Elfenhaus 8",
+  "group": "Wohnhäuser Elfen",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_e9": {
+  "w": 92,
+  "h": 154,
+  "world": 31,
+  "label": "Elfenhaus 9",
+  "group": "Wohnhäuser Elfen",
+  "min": 0.9,
+  "max": 99
+ },
+ "wohn_e10": {
+  "w": 98,
+  "h": 120,
+  "world": 33,
+  "label": "Elfenhaus 10",
+  "group": "Wohnhäuser Elfen",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_zaubershop": {
+  "w": 100,
+  "h": 176,
+  "world": 34,
+  "label": "Zaubershop",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_alchemist": {
+  "w": 108,
+  "h": 163,
+  "world": 38,
+  "label": "Alchemist",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_schmiede": {
+  "w": 106,
+  "h": 148,
+  "world": 37,
+  "label": "Schmiede",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_taverne": {
+  "w": 132,
+  "h": 189,
+  "world": 48,
+  "label": "Taverne",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_baecker": {
+  "w": 92,
+  "h": 141,
+  "world": 31,
+  "label": "Bäckerei",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_metzger": {
+  "w": 92,
+  "h": 141,
+  "world": 31,
+  "label": "Metzgerei",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_kraeuter": {
+  "w": 96,
+  "h": 153,
+  "world": 33,
+  "label": "Kräuterhaus",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_buchladen": {
+  "w": 94,
+  "h": 166,
+  "world": 32,
+  "label": "Buchladen",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_schneider": {
+  "w": 90,
+  "h": 131,
+  "world": 30,
+  "label": "Schneider",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_haendler": {
+  "w": 106,
+  "h": 146,
+  "world": 37,
+  "label": "Händler",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_gilde": {
+  "w": 130,
+  "h": 181,
+  "world": 48,
+  "label": "Gildehaus",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_bank": {
+  "w": 124,
+  "h": 182,
+  "world": 45,
+  "label": "Bank",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_heiler": {
+  "w": 90,
+  "h": 140,
+  "world": 30,
+  "label": "Heilerhaus",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_stall": {
+  "w": 130,
+  "h": 130,
+  "world": 48,
+  "label": "Stall",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_gerber": {
+  "w": 100,
+  "h": 140,
+  "world": 34,
+  "label": "Gerberei",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_weber": {
+  "w": 108,
+  "h": 172,
+  "world": 38,
+  "label": "Weberei",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_toepfer": {
+  "w": 98,
+  "h": 130,
+  "world": 33,
+  "label": "Töpferei",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_bogner": {
+  "w": 88,
+  "h": 136,
+  "world": 29,
+  "label": "Bogenbauer",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_ruestung": {
+  "w": 104,
+  "h": 147,
+  "world": 36,
+  "label": "Rüstungsschmied",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_juwelier": {
+  "w": 92,
+  "h": 170,
+  "world": 31,
+  "label": "Juwelier",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_waffen": {
+  "w": 94,
+  "h": 133,
+  "world": 32,
+  "label": "Waffenhändler",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_fischer": {
+  "w": 98,
+  "h": 139,
+  "world": 33,
+  "label": "Fischhändler",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_badehaus": {
+  "w": 104,
+  "h": 138,
+  "world": 36,
+  "label": "Badehaus",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_theater": {
+  "w": 128,
+  "h": 184,
+  "world": 47,
+  "label": "Theater",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_bibliothek": {
+  "w": 112,
+  "h": 182,
+  "world": 40,
+  "label": "Bibliothek",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_post": {
+  "w": 90,
+  "h": 138,
+  "world": 30,
+  "label": "Botenhaus",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_wachhaus": {
+  "w": 106,
+  "h": 165,
+  "world": 37,
+  "label": "Wachhaus",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_gefaengnis": {
+  "w": 98,
+  "h": 121,
+  "world": 33,
+  "label": "Gefängnis",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_apotheke": {
+  "w": 98,
+  "h": 166,
+  "world": 33,
+  "label": "Apotheke",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_gewuerz": {
+  "w": 96,
+  "h": 96,
+  "world": 33,
+  "label": "Gewürzhändler",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_nekro": {
+  "w": 98,
+  "h": 160,
+  "world": 33,
+  "label": "Totenhaus",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_elfenladen": {
+  "w": 90,
+  "h": 126,
+  "world": 30,
+  "label": "Elfenmarkt",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_zwergenschmiede": {
+  "w": 110,
+  "h": 115,
+  "world": 39,
+  "label": "Zwergenschmiede",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_nordhalle": {
+  "w": 134,
+  "h": 146,
+  "world": 49,
+  "label": "Nord-Schenke",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "laden_wuestenbasar": {
+  "w": 108,
+  "h": 96,
+  "world": 38,
+  "label": "Basarladen",
+  "group": "Läden und Gewerbe",
+  "min": 0.9,
+  "max": 99
+ },
+ "huette1": {
+  "w": 84,
+  "h": 130,
+  "world": 27,
+  "label": "Holzhütte 1",
+  "group": "Hütten und Höfe",
+  "min": 0.5,
+  "max": 99
+ },
+ "huette2": {
+  "w": 88,
+  "h": 130,
+  "world": 29,
+  "label": "Holzhütte 2",
+  "group": "Hütten und Höfe",
+  "min": 0.5,
+  "max": 99
+ },
+ "huette3": {
+  "w": 80,
+  "h": 130,
+  "world": 26,
+  "label": "Holzhütte 3",
+  "group": "Hütten und Höfe",
+  "min": 0.5,
+  "max": 99
+ },
+ "erzmagierturm": {
+  "w": 274,
+  "h": 458,
+  "world": 190,
+  "label": "Erzmagierturm",
+  "group": "Wahrzeichen und Burgen",
+  "min": 0,
+  "max": 99
+ },
+ "magierturm": {
+  "w": 134,
+  "h": 244,
+  "world": 72,
+  "label": "Magierturm",
+  "group": "Wahrzeichen und Burgen",
+  "min": 0.12,
+  "max": 99
+ },
+ "akademie": {
+  "w": 234,
+  "h": 254,
+  "world": 110,
+  "label": "Magierakademie",
+  "group": "Wahrzeichen und Burgen",
+  "min": 0.3,
+  "max": 99
+ },
+ "schloss": {
+  "w": 234,
+  "h": 262,
+  "world": 128,
+  "label": "Schloss",
+  "group": "Wahrzeichen und Burgen",
+  "min": 0,
+  "max": 99
+ },
+ "festung": {
+  "w": 234,
+  "h": 248,
+  "world": 124,
+  "label": "Festung",
+  "group": "Wahrzeichen und Burgen",
+  "min": 0,
+  "max": 99
+ },
+ "kathedrale": {
+  "w": 172,
+  "h": 248,
+  "world": 92,
+  "label": "Kathedrale",
+  "group": "Wahrzeichen und Burgen",
+  "min": 0.3,
+  "max": 99
+ },
+ "torhaus": {
+  "w": 180,
+  "h": 168,
+  "world": 96,
+  "label": "Torhaus",
+  "group": "Wahrzeichen und Burgen",
+  "min": 0.4,
+  "max": 99
+ },
+ "wachturm": {
+  "w": 84,
+  "h": 190,
+  "world": 34,
+  "label": "Wachturm",
+  "group": "Wahrzeichen und Burgen",
+  "min": 0.3,
+  "max": 99
+ },
+ "rathaus": {
+  "w": 168,
+  "h": 204,
+  "world": 80,
+  "label": "Rathaus",
+  "group": "Wahrzeichen und Burgen",
+  "min": 0.6,
+  "max": 99
+ },
+ "tempel": {
+  "w": 144,
+  "h": 162,
+  "world": 80,
+  "label": "Tempel",
+  "group": "Wahrzeichen und Burgen",
+  "min": 0.6,
+  "max": 99
+ },
+ "zwergenhalle": {
+  "w": 224,
+  "h": 224,
+  "world": 120,
+  "label": "Zwergenhalle",
+  "group": "Wahrzeichen und Burgen",
+  "min": 0,
+  "max": 99
+ },
+ "zwergenmine": {
+  "w": 154,
+  "h": 154,
+  "world": 76,
+  "label": "Zwergenmine",
+  "group": "Wahrzeichen und Burgen",
+  "min": 0.3,
+  "max": 99
+ },
+ "zwergenfestung": {
+  "w": 264,
+  "h": 286,
+  "world": 150,
+  "label": "Zwergenfestung",
+  "group": "Wahrzeichen und Burgen",
+  "min": 0.2,
+  "max": 99
+ },
+ "weltenbaum": {
+  "w": 276,
+  "h": 374,
+  "world": 170,
+  "label": "Elfen-Weltenbaum",
+  "group": "Wahrzeichen und Burgen",
+  "min": 0,
+  "max": 99
+ },
+ "baumhaus1": {
+  "w": 140,
+  "h": 152,
+  "world": 74,
+  "label": "Baumhaus 1",
+  "group": "Wahrzeichen und Burgen",
+  "min": 0.5,
+  "max": 99
+ },
+ "baumhaus2": {
+  "w": 140,
+  "h": 152,
+  "world": 74,
+  "label": "Baumhaus 2",
+  "group": "Wahrzeichen und Burgen",
+  "min": 0.5,
+  "max": 99
+ },
+ "elfenturm": {
+  "w": 84,
+  "h": 256,
+  "world": 44,
+  "label": "Elfenturm",
+  "group": "Wahrzeichen und Burgen",
+  "min": 0.3,
+  "max": 99
+ },
+ "tanne": {
+  "w": 68,
+  "h": 142,
+  "world": 26,
+  "label": "Tanne (spitz)",
+  "group": "Bäume und Wälder",
+  "min": 0.26,
+  "max": 99
+ },
+ "tanne_hoch": {
+  "w": 64,
+  "h": 164,
+  "world": 24,
+  "label": "Tanne (hoch)",
+  "group": "Bäume und Wälder",
+  "min": 0.26,
+  "max": 99
+ },
+ "tanne_breit": {
+  "w": 82,
+  "h": 128,
+  "world": 32,
+  "label": "Tanne (breit)",
+  "group": "Bäume und Wälder",
+  "min": 0.26,
+  "max": 99
+ },
+ "tanne_dunkel": {
+  "w": 68,
+  "h": 142,
+  "world": 26,
+  "label": "Tanne (dunkel)",
+  "group": "Bäume und Wälder",
+  "min": 0.26,
+  "max": 99
+ },
+ "tanne_blau": {
+  "w": 68,
+  "h": 142,
+  "world": 26,
+  "label": "Blaufichte",
+  "group": "Bäume und Wälder",
+  "min": 0.26,
+  "max": 99
+ },
+ "tanne_jung": {
+  "w": 54,
+  "h": 94,
+  "world": 16,
+  "label": "Junge Tanne",
+  "group": "Bäume und Wälder",
+  "min": 0.26,
+  "max": 99
+ },
+ "tanne_schnee": {
+  "w": 68,
+  "h": 142,
+  "world": 26,
+  "label": "Schneetanne (spitz)",
+  "group": "Bäume und Wälder",
+  "min": 0.26,
+  "max": 99
+ },
+ "tanne_schnee_hoch": {
+  "w": 64,
+  "h": 164,
+  "world": 24,
+  "label": "Schneetanne (hoch)",
+  "group": "Bäume und Wälder",
+  "min": 0.26,
+  "max": 99
+ },
+ "laerche": {
+  "w": 68,
+  "h": 142,
+  "world": 26,
+  "label": "Lärche (gold)",
+  "group": "Bäume und Wälder",
+  "min": 0.26,
+  "max": 99
+ },
+ "wald_tanne": {
+  "w": 284,
+  "h": 234,
+  "world": 150,
+  "label": "Tannenwald (Fernsicht)",
+  "group": "Bäume und Wälder",
+  "min": 0,
+  "max": 0.26
+ },
+ "wald_tanne_dicht": {
+  "w": 214,
+  "h": 214,
+  "world": 110,
+  "label": "Tannenwald dicht (Fernsicht)",
+  "group": "Bäume und Wälder",
+  "min": 0,
+  "max": 0.26
+ },
+ "wald_schnee": {
+  "w": 284,
+  "h": 234,
+  "world": 150,
+  "label": "Schneewald (Fernsicht)",
+  "group": "Bäume und Wälder",
+  "min": 0,
+  "max": 0.26
+ },
+ "baum_herbst": {
+  "w": 124,
+  "h": 146,
+  "world": 34,
+  "label": "Herbstbaum",
+  "group": "Bäume und Wälder",
+  "min": 0.26,
+  "max": 99
+ },
+ "baum_bluete": {
+  "w": 124,
+  "h": 146,
+  "world": 34,
+  "label": "Blütenbaum",
+  "group": "Bäume und Wälder",
+  "min": 0.25,
+  "max": 99
+ },
+ "baum_dunkel": {
+  "w": 124,
+  "h": 146,
+  "world": 38,
+  "label": "Eiche (dunkel)",
+  "group": "Bäume und Wälder",
+  "min": 0.25,
+  "max": 99
+ },
+ "baum_elfen": {
+  "w": 124,
+  "h": 146,
+  "world": 36,
+  "label": "Elfenbaum",
+  "group": "Bäume und Wälder",
+  "min": 0.25,
+  "max": 99
+ },
+ "gebuesch_dunkel": {
+  "w": 102,
+  "h": 78,
+  "world": 26,
+  "label": "Dornbusch",
+  "group": "Bäume und Wälder",
+  "min": 1.0,
+  "max": 99
+ },
+ "wald_laub": {
+  "w": 284,
+  "h": 234,
+  "world": 150,
+  "label": "Laubwald (Fernsicht)",
+  "group": "Bäume und Wälder",
+  "min": 0,
+  "max": 0.26
+ },
+ "wald_misch": {
+  "w": 284,
+  "h": 234,
+  "world": 150,
+  "label": "Mischwald (Fernsicht)",
+  "group": "Bäume und Wälder",
+  "min": 0,
+  "max": 0.26
+ },
+ "birke": {
+  "w": 120,
+  "h": 148,
+  "world": 32,
+  "label": "Birke",
+  "group": "Bäume und Wälder",
+  "min": 0.25,
+  "max": 99
+ },
+ "trauerweide": {
+  "w": 128,
+  "h": 148,
+  "world": 40,
+  "label": "Trauerweide",
+  "group": "Bäume und Wälder",
+  "min": 0.3,
+  "max": 99
+ },
+ "riesenpilz": {
+  "w": 124,
+  "h": 130,
+  "world": 34,
+  "label": "Riesenpilz",
+  "group": "Bäume und Wälder",
+  "min": 0.4,
+  "max": 99
+ },
+ "schilf": {
+  "w": 100,
+  "h": 100,
+  "world": 26,
+  "label": "Schilf",
+  "group": "Bäume und Wälder",
+  "min": 0.8,
+  "max": 99
+ },
+ "baumstumpf": {
+  "w": 84,
+  "h": 72,
+  "world": 18,
+  "label": "Baumstumpf",
+  "group": "Bäume und Wälder",
+  "min": 1.0,
+  "max": 99
+ },
+ "blumen": {
+  "w": 84,
+  "h": 62,
+  "world": 24,
+  "label": "Blumenwiese",
+  "group": "Bäume und Wälder",
+  "min": 1.2,
+  "max": 99
+ },
+ "berg_dunkel": {
+  "w": 166,
+  "h": 148,
+  "world": 120,
+  "label": "Dunkler Berg",
+  "group": "Berge und Hügel",
+  "min": 0,
+  "max": 3
+ },
+ "berg_eis": {
+  "w": 166,
+  "h": 148,
+  "world": 120,
+  "label": "Eisberg",
+  "group": "Berge und Hügel",
+  "min": 0,
+  "max": 3
+ },
+ "berg_wueste": {
+  "w": 166,
+  "h": 148,
+  "world": 120,
+  "label": "Wüstenberg",
+  "group": "Berge und Hügel",
+  "min": 0,
+  "max": 3
+ },
+ "berg_rot": {
+  "w": 166,
+  "h": 148,
+  "world": 120,
+  "label": "Roter Berg",
+  "group": "Berge und Hügel",
+  "min": 0,
+  "max": 3
+ },
+ "berg_gruen": {
+  "w": 166,
+  "h": 148,
+  "world": 120,
+  "label": "Grüner Berg",
+  "group": "Berge und Hügel",
+  "min": 0,
+  "max": 3
+ },
+ "berg_dunkel_kette": {
+  "w": 314,
+  "h": 180,
+  "world": 270,
+  "label": "Dunkler Berg (Kette)",
+  "group": "Berge und Hügel",
+  "min": 0,
+  "max": 1.5
+ },
+ "berg_eis_kette": {
+  "w": 314,
+  "h": 180,
+  "world": 270,
+  "label": "Eisberg (Kette)",
+  "group": "Berge und Hügel",
+  "min": 0,
+  "max": 1.5
+ },
+ "berg_wueste_kette": {
+  "w": 314,
+  "h": 180,
+  "world": 270,
+  "label": "Wüstenberg (Kette)",
+  "group": "Berge und Hügel",
+  "min": 0,
+  "max": 1.5
+ },
+ "berg_rot_kette": {
+  "w": 314,
+  "h": 180,
+  "world": 270,
+  "label": "Roter Berg (Kette)",
+  "group": "Berge und Hügel",
+  "min": 0,
+  "max": 1.5
+ },
+ "berg_gruen_kette": {
+  "w": 314,
+  "h": 180,
+  "world": 270,
+  "label": "Grüner Berg (Kette)",
+  "group": "Berge und Hügel",
+  "min": 0,
+  "max": 1.5
+ },
+ "huegel_sand": {
+  "w": 184,
+  "h": 88,
+  "world": 110,
+  "label": "Sandhügel",
+  "group": "Berge und Hügel",
+  "min": 0,
+  "max": 2.5
+ },
+ "huegel_schnee": {
+  "w": 184,
+  "h": 88,
+  "world": 110,
+  "label": "Schneehügel",
+  "group": "Berge und Hügel",
+  "min": 0,
+  "max": 2.5
+ },
+ "huegel_moor": {
+  "w": 184,
+  "h": 88,
+  "world": 110,
+  "label": "Moorhügel",
+  "group": "Berge und Hügel",
+  "min": 0,
+  "max": 2.5
+ },
+ "vulkan": {
+  "w": 170,
+  "h": 188,
+  "world": 120,
+  "label": "Vulkan",
+  "group": "Berge und Hügel",
+  "min": 0,
+  "max": 3
+ },
+ "mesa": {
+  "w": 144,
+  "h": 136,
+  "world": 100,
+  "label": "Tafelberg",
+  "group": "Berge und Hügel",
+  "min": 0,
+  "max": 3
+ },
+ "felsbogen": {
+  "w": 144,
+  "h": 132,
+  "world": 76,
+  "label": "Felsbogen",
+  "group": "Berge und Hügel",
+  "min": 0.4,
+  "max": 99
+ },
+ "drache_rot": {
+  "w": 196,
+  "h": 128,
+  "world": 108,
+  "label": "Roter Drache",
+  "group": "Drachen und Ungeheuer",
+  "min": 0,
+  "max": 3
+ },
+ "drache_eis": {
+  "w": 196,
+  "h": 128,
+  "world": 108,
+  "label": "Eisdrache",
+  "group": "Drachen und Ungeheuer",
+  "min": 0,
+  "max": 3
+ },
+ "drache_schwarz": {
+  "w": 196,
+  "h": 128,
+  "world": 108,
+  "label": "Schwarzer Drache",
+  "group": "Drachen und Ungeheuer",
+  "min": 0,
+  "max": 3
+ },
+ "drache_gold": {
+  "w": 196,
+  "h": 128,
+  "world": 108,
+  "label": "Goldener Drache",
+  "group": "Drachen und Ungeheuer",
+  "min": 0,
+  "max": 3
+ },
+ "wyrmling": {
+  "w": 196,
+  "h": 128,
+  "world": 62,
+  "label": "Jungdrache",
+  "group": "Drachen und Ungeheuer",
+  "min": 0,
+  "max": 3
+ },
+ "drachenhort": {
+  "w": 174,
+  "h": 160,
+  "world": 86,
+  "label": "Drachenhort",
+  "group": "Drachen und Ungeheuer",
+  "min": 0.2,
+  "max": 99
+ },
+ "hoehle": {
+  "w": 144,
+  "h": 140,
+  "world": 66,
+  "label": "Höhle",
+  "group": "Berge und Hügel",
+  "min": 0.4,
+  "max": 99
+ },
+ "pyramide": {
+  "w": 184,
+  "h": 152,
+  "world": 100,
+  "label": "Pyramide",
+  "group": "Wüste und Eis",
+  "min": 0.2,
+  "max": 99
+ },
+ "obelisk": {
+  "w": 76,
+  "h": 154,
+  "world": 26,
+  "label": "Obelisk",
+  "group": "Wüste und Eis",
+  "min": 0.5,
+  "max": 99
+ },
+ "oase": {
+  "w": 148,
+  "h": 128,
+  "world": 88,
+  "label": "Oase",
+  "group": "Wüste und Eis",
+  "min": 0.4,
+  "max": 99
+ },
+ "knochen": {
+  "w": 128,
+  "h": 88,
+  "world": 56,
+  "label": "Drachenskelett",
+  "group": "Wüste und Eis",
+  "min": 0.6,
+  "max": 99
+ },
+ "eisberg": {
+  "w": 122,
+  "h": 110,
+  "world": 70,
+  "label": "Eisberg (Meer)",
+  "group": "Wüste und Eis",
+  "min": 0,
+  "max": 3
+ },
+ "eisspitzen": {
+  "w": 120,
+  "h": 102,
+  "world": 44,
+  "label": "Eiskristalle",
+  "group": "Wüste und Eis",
+  "min": 0.3,
+  "max": 99
+ },
+ "iglu": {
+  "w": 114,
+  "h": 104,
+  "world": 40,
+  "label": "Iglu",
+  "group": "Wüste und Eis",
+  "min": 0.6,
+  "max": 99
+ },
+ "wuestenpalast": {
+  "w": 234,
+  "h": 230,
+  "world": 124,
+  "label": "Wüstenpalast",
+  "group": "Wahrzeichen und Burgen",
+  "min": 0.2,
+  "max": 99
+ },
+ "minarett": {
+  "w": 72,
+  "h": 238,
+  "world": 36,
+  "label": "Minarett",
+  "group": "Wahrzeichen und Burgen",
+  "min": 0.3,
+  "max": 99
+ },
+ "basar": {
+  "w": 152,
+  "h": 162,
+  "world": 80,
+  "label": "Basar",
+  "group": "Wüste und Eis",
+  "min": 0.6,
+  "max": 99
+ },
+ "methalle": {
+  "w": 182,
+  "h": 152,
+  "world": 86,
+  "label": "Nord-Methalle",
+  "group": "Wahrzeichen und Burgen",
+  "min": 0.5,
+  "max": 99
+ },
+ "holzburg": {
+  "w": 184,
+  "h": 188,
+  "world": 100,
+  "label": "Holzburg",
+  "group": "Wahrzeichen und Burgen",
+  "min": 0.3,
+  "max": 99
+ },
+ "brunnen": {
+  "w": 88,
+  "h": 96,
+  "world": 30,
+  "label": "Brunnen",
+  "group": "Plätze und Stadtmöbel",
+  "min": 1.0,
+  "max": 99
+ },
+ "statue": {
+  "w": 84,
+  "h": 102,
+  "world": 26,
+  "label": "Statue",
+  "group": "Plätze und Stadtmöbel",
+  "min": 0.8,
+  "max": 99
+ },
+ "stand1": {
+  "w": 104,
+  "h": 86,
+  "world": 30,
+  "label": "Marktstand 1",
+  "group": "Plätze und Stadtmöbel",
+  "min": 1.0,
+  "max": 99
+ },
+ "stand2": {
+  "w": 104,
+  "h": 86,
+  "world": 30,
+  "label": "Marktstand 2",
+  "group": "Plätze und Stadtmöbel",
+  "min": 1.0,
+  "max": 99
+ },
+ "stand3": {
+  "w": 104,
+  "h": 86,
+  "world": 30,
+  "label": "Marktstand 3",
+  "group": "Plätze und Stadtmöbel",
+  "min": 1.0,
+  "max": 99
+ },
+ "friedhof": {
+  "w": 134,
+  "h": 76,
+  "world": 54,
+  "label": "Friedhof",
+  "group": "Plätze und Stadtmöbel",
+  "min": 0.8,
+  "max": 99
+ },
+ "steinkreis": {
+  "w": 100,
+  "h": 80,
+  "world": 42,
+  "label": "Menhire",
+  "group": "Wüste und Eis",
+  "min": 0.6,
+  "max": 99
+ },
+ "bauernhof": {
+  "w": 228,
+  "h": 156,
+  "world": 110,
+  "label": "Bauernhof",
+  "group": "Hütten und Höfe",
+  "min": 0.6,
+  "max": 99
+ },
+ "wassermuehle": {
+  "w": 152,
+  "h": 178,
+  "world": 70,
+  "label": "Wassermühle",
+  "group": "Hütten und Höfe",
+  "min": 0.6,
+  "max": 99
+ },
+ "steg": {
+  "w": 70,
+  "h": 124,
+  "world": 22,
+  "label": "Steg",
+  "group": "Hafen und Schiffe",
+  "min": 0.6,
+  "max": 99
+ },
+ "hafenkran": {
+  "w": 112,
+  "h": 128,
+  "world": 34,
+  "label": "Hafenkran",
+  "group": "Hafen und Schiffe",
+  "min": 0.6,
+  "max": 99
+ },
+ "fischerboot": {
+  "w": 148,
+  "h": 136,
+  "world": 54,
+  "label": "Fischerboot",
+  "group": "Hafen und Schiffe",
+  "min": 0,
+  "max": 3
+ },
+ "drachenboot": {
+  "w": 148,
+  "h": 136,
+  "world": 74,
+  "label": "Drachenboot",
+  "group": "Hafen und Schiffe",
+  "min": 0,
+  "max": 3
+ },
+ "galeone": {
+  "w": 148,
+  "h": 136,
+  "world": 92,
+  "label": "Galeone",
+  "group": "Hafen und Schiffe",
+  "min": 0,
+  "max": 3
+ },
+ "kriegsschiff": {
+  "w": 148,
+  "h": 136,
+  "world": 84,
+  "label": "Kriegsgaleere",
+  "group": "Hafen und Schiffe",
+  "min": 0,
+  "max": 3
+ },
+ "kraken": {
+  "w": 148,
+  "h": 128,
+  "world": 92,
+  "label": "Kraken",
+  "group": "Drachen und Ungeheuer",
+  "min": 0,
+  "max": 3
+ },
+ "wal": {
+  "w": 164,
+  "h": 108,
+  "world": 80,
+  "label": "Wal",
+  "group": "Drachen und Ungeheuer",
+  "min": 0,
+  "max": 3
  }
 }

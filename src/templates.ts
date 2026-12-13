@@ -1,5 +1,6 @@
 // Starter maps, built in code with a fixed seed so they are identical every time.
 import type { Doc } from './doc';
+import { vierKoenigreiche } from './kingdoms';
 
 export interface Template { id: string; name: string; desc: string; build(doc: Doc): void }
 const C = 8192;                                   // map centre in world units
@@ -110,6 +111,7 @@ function hafenstadt(doc: Doc) {
 }
 
 export const TEMPLATES: Template[] = [
+  { id: 'koenigreiche', name: 'Insel der vier Königreiche', desc: 'Große Insel mit Spiegelsee und Erzmagierturm in der Mitte: Zwerge im Gebirge, Wüstenvolk, Nordvolk im Eis und Elfen im Tannenwald. Mit Städten, Dörfern, Flüssen, Straßen, Drachen und Rahmen.', build: vierKoenigreiche },
   { id: 'insel', name: 'Insel Eldoria', desc: 'Eine Insel mit Wald, Gebirge, Burg, Fluss und Straße. Gut zum Ausprobieren aller Zoomstufen.', build: insel },
   { id: 'archipel', name: 'Die Sieben Inseln', desc: 'Inselgruppe mit Schnee-, Wüsten- und Sumpfinsel, Schiffen und Seeungeheuern.', build: archipel },
   { id: 'hafenstadt', name: 'Hafenstadt Salzhafen', desc: 'Detailkarte einer Küstenstadt mit Burg, Brücke, Leuchtturm und Mühlen. Zoome auf Stadt.', build: hafenstadt },

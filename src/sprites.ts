@@ -34,6 +34,16 @@ export const SPRITES: SpriteKind[] = [
   def('serpent', 'Seeschlange', 0, 3),
   def('dragon', 'Drache', 0, 3),
   def('compass', 'Kompassrose', 0, 99),
+  def('dune', 'Düne', 0, 2.5),
+  def('palm', 'Palme', 0.25, 99),
+  def('cactus', 'Kaktus', 0.4, 99),
+  def('snowpine', 'Schneetanne', 0.25, 99),
+  def('deadtree', 'Toter Baum', 0.4, 99),
+  def('swamp', 'Sumpf', 0.3, 99),
+  def('bridge', 'Brücke', 0.8, 99),
+  def('ruin', 'Ruine', 0.5, 99),
+  def('tent', 'Zelt', 0.8, 99),
+  def('lighthouse', 'Leuchtturm', 0.3, 99),
 ];
 export const spriteById = (id: string) => SPRITES.find(s => s.id === id)!;
 export const worldSize = (k: SpriteKind, scale: number) => ({ w: k.w * k.k * scale, h: k.h * k.k * scale });

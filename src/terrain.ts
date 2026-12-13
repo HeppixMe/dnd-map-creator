@@ -19,8 +19,11 @@ export const recBytes = (rec: StrokeRec) => rec.size * CHUNK * CHUNK * 2;
 export class Chunk {
   data = new Uint8Array(CHUNK * CHUNK);
   canvas = document.createElement('canvas');
-  dirty = true;
+  private _dirty = true;
+  fast = false;                     // canvas currently holds the cheap preview, not the final render
   s = 0;                            // render pixels per cell of the cached canvas (0 = never rendered)
+  get dirty() { return this._dirty; }
+  set dirty(v: boolean) { this._dirty = v; if (v) this.fast = false; }
   constructor() { this.canvas.width = this.canvas.height = CHUNK; }
 }
 
@@ -88,6 +91,21 @@ export class Terrain {
     }
   }
 
+  /** Land within R cells of a chunk border needs the neighbouring chunk to exist, so its coast ink and shallows can spill over. */
+  private ensureNeighbours(cx: number, cy: number, ch: Chunk) {
+    const d = ch.data, lo = (a: number) => a < R, hi = (a: number) => a >= CHUNK - R;
+    const hit = (dx: number, dy: number) => {
+      for (let y = 0; y < CHUNK; y++) { if ((dy < 0 && !lo(y)) || (dy > 0 && !hi(y))) continue;
+        for (let x = 0; x < CHUNK; x++) { if ((dx < 0 && !lo(x)) || (dx > 0 && !hi(x))) continue; if (d[y * CHUNK + x]) return true; } }
+      return false;
+    };
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue;
+      const k = Terrain.key(cx + dx, cy + dy);
+      if (!this.chunks.has(k) && hit(dx, dy)) this.chunks.set(k, new Chunk());
+    }
+  }
+
   /** (CHUNK+2R)^2 grid: this chunk plus an R-cell border taken from the neighbours. */
   private padGrid(cx: number, cy: number) {
     const P = CHUNK + 2 * R, pad = new Uint8Array(P * P), ref: (Chunk | undefined)[] = [];
@@ -103,9 +121,13 @@ export class Terrain {
   }
 
   private redraw(cx: number, cy: number, ch: Chunk, S: number) {
-    const N = CHUNK * S; ch.canvas.width = ch.canvas.height = N; ch.s = S; ch.dirty = false;
-    const ctx = ch.canvas.getContext('2d')!, P = CHUNK + 2 * R, pad = this.padGrid(cx, cy);
-    if (!pad.some(v => v)) return;                       // nothing but sea around here
+    const N = CHUNK * S; ch.canvas.width = ch.canvas.height = N; ch.s = S; ch.dirty = false; ch.fast = false;
+    const ctx = ch.canvas.getContext('2d')!, P = CHUNK + 2 * R;
+    this.ensureNeighbours(cx, cy, ch);
+    const pad = this.padGrid(cx, cy);
+    let any = false, solid = pad[0] !== 0; for (let i = 0; i < pad.length; i++) { if (pad[i]) any = true; if (pad[i] !== pad[0]) solid = false; }
+    if (!any) return;                                    // nothing but sea around here
+    if (solid) { const c = COLORS[pad[0]]; ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; ctx.fillRect(0, 0, N, N); return; }   // deep inside one biome: no edges to draw
     // tight class fields ([1 2 1] twice): crisp coast with no cell staircase
     const f: Float32Array[] = [], tmp = new Float32Array(P * P);
     for (let c = 1; c <= 3; c++) {
@@ -153,6 +175,14 @@ export class Terrain {
     ctx.putImageData(img, 0, 0);
   }
 
+  /** Cheap stand-in for a chunk that has never been rendered, so big strokes never show holes while the real render catches up. */
+  private preview(ch: Chunk) {
+    const c = ch.canvas; c.width = c.height = CHUNK; ch.s = 1; ch.fast = true;
+    const ctx = c.getContext('2d')!, img = ctx.createImageData(CHUNK, CHUNK), d = img.data;
+    for (let i = 0; i < ch.data.length; i++) { const v = ch.data[i]; if (!v) continue; const col = COLORS[v]; d[i * 4] = col[0]; d[i * 4 + 1] = col[1]; d[i * 4 + 2] = col[2]; d[i * 4 + 3] = 255; }
+    ctx.putImageData(img, 0, 0);
+  }
+
   /**
    * pxPerCell = device pixels one cell covers at the current zoom; picks the render quality.
    * budgetMs limits re-rendering per call (interactive use); chunks left over are drawn stale and caught up next frame.
@@ -164,6 +194,7 @@ export class Terrain {
       const [cx, cy] = k.split(',').map(Number), wx = cx * CHUNK_WORLD, wy = cy * CHUNK_WORLD;
       if (wx > v.x1 || wy > v.y1 || wx + CHUNK_WORLD < v.x0 || wy + CHUNK_WORLD < v.y0) continue;
       if ((ch.dirty || ch.s !== need) && performance.now() - t0 < budgetMs) this.redraw(cx, cy, ch, need);
+      else if (ch.s === 0) this.preview(ch);
       if (ch.s) ctx.drawImage(ch.canvas, wx, wy, CHUNK_WORLD, CHUNK_WORLD);
     }
   }

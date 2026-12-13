@@ -54,6 +54,14 @@
   .actions button{flex:1;border-color:var(--line);background:var(--panel2)}
   .actions button.danger:hover{background:#7a2b25;border-color:#a33}
   .layer{display:flex;align-items:center;gap:8px;padding:3px 0;cursor:pointer}
+  .lyl{display:flex;align-items:center;gap:8px;flex:1;cursor:pointer}
+  .lockb{padding:1px 6px;font-size:13px;line-height:1.4;opacity:.7}
+  .lockb.on{opacity:1;background:#4a3a1b;border-color:var(--accent2)}
+  [data-tip-below]{position:relative}
+  [data-tip-below]:hover::after{content:attr(data-tip-below);position:absolute;right:0;top:calc(100% + 6px);width:210px;white-space:normal;background:#000e;color:#fff;font-size:12px;font-weight:400;padding:6px 8px;border-radius:5px;pointer-events:none;z-index:30;text-align:left}
+  .tpl{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;margin:6px 0;padding:10px 12px;border:1px solid var(--line);background:var(--panel2);text-align:left}
+  .tpl span{color:var(--mute);font-size:12px}
+  .tpl:hover{border-color:var(--accent2)}
   .layer input{accent-color:var(--accent)}
   #status{grid-area:status;display:flex;justify-content:space-between;align-items:center;padding:0 12px;background:var(--panel);border-top:1px solid var(--line);color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden}
   #status span{overflow:hidden;text-overflow:ellipsis}
@@ -66,6 +74,18 @@
   dialog::backdrop{background:#0008}
   dialog table{border-collapse:collapse;width:100%} dialog td{padding:3px 8px;border-bottom:1px solid var(--line)} dialog td:first-child{white-space:nowrap;color:var(--accent2);font-family:ui-monospace,monospace}
   kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:0 5px;font-family:ui-monospace,monospace;font-size:11px}
+  @media (max-width:860px){
+    #app{height:100dvh;grid-template-columns:52px 1fr;grid-template-rows:46px 1fr minmax(0,38vh) 26px;grid-template-areas:"top top" "tools canvas" "side side" "status status"}
+    #side{border-left:0;border-top:1px solid var(--line)}
+    #top{overflow-x:auto;white-space:nowrap;scrollbar-width:none} #top .brand{display:none} #top::-webkit-scrollbar{display:none}
+    #tools{overflow-y:auto;padding:4px 0}
+    .grid{grid-template-columns:repeat(6,1fr)}
+    button,.chip{min-height:34px}
+    #hint{display:none} #status{justify-content:flex-end}
+    [data-tip]:hover::after,[data-tip-below]:hover::after{display:none}
+    #intro{bottom:8px;padding:10px 12px} #intro ol{display:none} #intro h4{margin-bottom:8px}
+  }
+  @media (pointer:coarse){ #tools button{width:44px;height:44px} .lockb{padding:6px 10px} #side input[type=range]{height:28px} }
 </style>
 </head>
 <body>
@@ -78,6 +98,7 @@
 </div>
 <div id="toasts"></div>
 <dialog id="help"></dialog>
+<dialog id="templates"></dialog>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

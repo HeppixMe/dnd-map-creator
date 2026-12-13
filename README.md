@@ -24,28 +24,46 @@ Beim ersten Start erklärt eine Karte die Grundschritte, `?` öffnet alle Tasten
 | Text | T | Klick setzt einen Text, du tippst sofort. Stufe Kontinent, Region oder Ort bestimmt Größe und Zoombereich. |
 | Radierer | E | Entfernt Sprites, Texte und Linien unter dem Ring. |
 
-Weitere Kürzel: Strg+Z / Strg+Y (Rückgängig/Wiederholen), Strg+D (duplizieren), Entf, Pfeiltasten (feines Verschieben), Strg+S (speichern), `0` (ganze Karte zeigen), Mausrad (zoomen um den Mauszeiger).
+Weitere Kürzel: Strg+Z / Strg+Y (Rückgängig/Wiederholen), Strg+D (duplizieren), Strg+A (alles wählen), Entf, Pfeiltasten (feines Verschieben), Strg+S (speichern), `0` (ganze Karte zeigen), Mausrad (zoomen um den Mauszeiger).
 
 - **Zoom:** Mausrad, Schaltflächen Kontinent / Region / Stadt, ±, ⤢ (ganze Karte). Objekte erscheinen nur in ihrer Zoomstufe. Unter "Ebenen" kannst du Ebenen ausblenden oder die Zoom-Sichtbarkeit abschalten.
-- **Automatisch gesichert:** Die Karte wird im Browser zwischengespeichert und beim nächsten Öffnen wiederhergestellt.
+- **Automatisch gesichert:** Die Karte wird in IndexedDB des Browsers zwischengespeichert (auch mehrere Dutzend MB) und beim nächsten Öffnen wiederhergestellt.
 - **Speichern/Öffnen:** JSON (`format: dnd-map-creator`, `version: 1`), wird beim Laden geprüft, bevor die Karte ersetzt wird.
-- **PNG Karte:** die ganze Karte, **alle Objekte sichtbar** (unabhängig vom Zoom), so groß wie sinnvoll (bis 2-fach, maximal 8192 px Kantenlänge und 50 Megapixel). **PNG Ansicht:** der aktuelle Ausschnitt in doppelter Auflösung.
+- **PNG Karte:** die ganze Karte, **alle Objekte sichtbar** (unabhängig vom Zoom), so groß wie sinnvoll (bis 2-fach, maximal 8192 px Kantenlänge und 50 Megapixel; schafft der Browser das nicht, wird automatisch kleiner exportiert). Überlappende Beschriftungen verschiebt der Export zum nächsten freien Platz, ausgeblendet wird keine. **PNG Ansicht:** der aktuelle Ausschnitt in doppelter Auflösung.
 
-## Tests
+### Mehrfachauswahl, Gruppen, Sperren
+- **Auswahlrahmen:** Mit dem Auswahlwerkzeug auf leerer Fläche aufziehen. Umschalt+Klick fügt Objekte hinzu oder entfernt sie.
+- **Gruppen:** Strg+G gruppiert, Strg+Umschalt+G löst auf. Ein Klick auf ein Mitglied wählt die ganze Gruppe, Alt+Klick nur das einzelne Objekt. Gruppen werden gemeinsam bewegt, dupliziert und gelöscht.
+- **Sperren:** Einzelne Objekte (Schaltfläche "Sperren") oder ganze Ebenen (Schloss neben der Ebene). Gesperrtes lässt sich nicht anklicken, verschieben, wegradieren oder darauf setzen. "Alle entsperren" erscheint, sobald etwas gesperrt ist.
+
+### Terrain mit Sprites
+Der Terrain-Pinsel kann "Passende Sprites mitmalen": Wald bekommt Bäume, Gebirge Berge, Land je nach **Biom** (Gemäßigt, Nord, Wüste, Sumpf) Büsche, Dünen, Schneetannen oder Sumpfpflanzen. Terrain und Sprites sind zusammen ein Undo-Schritt. Im Streu-Modus der Sprites regelt "Dichte", wie viele pro Zug fallen.
+
+### Vorlagen
+Oben unter "Vorlagen": *Insel Eldoria*, *Die Sieben Inseln* (Schnee-, Wüsten- und Sumpfinsel) und *Hafenstadt Salzhafen* (Detailkarte, auf Stadt zoomen).
+
+### Touch
+Ein Finger bedient das gewählte Werkzeug, zwei Finger zoomen (zusammenziehen) und verschieben die Karte. Auf schmalen Bildschirmen rutscht das Panel unter die Karte.
+
+## Tests und CI
 
 ```bash
 npm run dev                # Terminal 1
 npm i --no-save playwright # einmalig, falls nicht vorhanden
-npm run test:e2e           # Terminal 2: über 60 Prüfungen im Browser
+npm run test:e2e           # Terminal 2: über 120 Prüfungen im Browser (Chromium)
 ```
+
+Der Test deckt Zoom, Terrain, Sprites, Linien, Texte, Undo/Redo, Gruppen und Sperren, Vorlagen, Export, Pinch-Zoom per Touch, die Handy-Ansicht und einen Autosave von mehreren MB ab.
+`.github/workflows/ci.yml` führt Build und Test bei jedem Push aus. `.github/workflows/pages.yml` veröffentlicht den Standard-Branch als statische Seite, sobald in den Repository-Einstellungen unter *Pages* die Quelle "GitHub Actions" gewählt ist.
 
 ## Assets
 
-Sprites: 22 eigene Vektorgrafiken (SVG, CC0) im einheitlichen Tusche-/Aquarell-Stil, erzeugt von `tools/make_sprites.py`. Kein Fremd-Asset im Repository, Details in [ASSETS.md](ASSETS.md).
+Sprites: 32 eigene Vektorgrafiken (SVG, CC0) im einheitlichen Tusche-/Aquarell-Stil, erzeugt von `tools/make_sprites.py`: Berge, Hügel, Dünen, Laub-, Nadel-, Schnee-, Palm- und tote Bäume, Kaktus, Sumpf, Dorf, Burg, Turm, Mauer, Kirche, Mühle, Häuser, Zelt, Ruine, Brücke, Leuchtturm, Schiff, Seeschlange, Drache, Kompass. Kein Fremd-Asset im Repository, Details in [ASSETS.md](ASSETS.md).
 Eigene Sprites ergänzt man im Generator `tools/make_sprites.py` (schreibt SVG und `src/sprites.json`) und in `src/sprites.ts` (Zoombereich).
 
 ## Grenzen
 
 - Terrain hat eine feste Auflösung von 4 Weltenheiten pro Zelle. Bei sehr starkem Zoom bleibt die Küste weich, aber nicht feiner.
-- Sehr große Pinselstriche bei weitem Zoom werden in Etappen gerendert, die Karte holt kurz nach.
-- Der Autosave nutzt `localStorage` (ca. 5 MB). Bei sehr großen Karten bitte zusätzlich als Datei speichern.
+- Sehr große Pinselstriche bei weitem Zoom erscheinen zuerst als grobe Vorschau und werden dann in Etappen fein gerendert.
+- Getestet ist in Chromium (auch mit Touch-Eingabe und Handy-Fenster). Firefox und Safari sind nicht automatisch getestet.
+- Safari und Handys begrenzen die Größe von Canvas-Bildern. Der Export weicht dann automatisch auf eine kleinere Auflösung aus.

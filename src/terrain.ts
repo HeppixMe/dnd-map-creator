@@ -1,14 +1,15 @@
-// Sparse chunked terrain raster. Class 0 = sea (empty), 1 land, 2 forest, 3 mountain.
+// Sparse chunked terrain raster. Class 0 = sea (empty), 1 land, 2 forest, 3 mountain, 4 desert, 5 snow/ice, 6 swamp.
 // Cells are rendered through a smoothing pass (bilinear class weights, 3x upsampling),
 // so coastlines and biome borders look organic at every zoom level. The render
 // resolution per cell (1-3 px) follows the zoom, so far-out views stay cheap.
 export const CELL = 4;            // world units per cell
 export const CHUNK = 128;         // cells per chunk side
 export const CHUNK_WORLD = CELL * CHUNK;
-export const TERRAIN_NAMES = ['Meer', 'Land', 'Wald', 'Gebirge'] as const;
+export const TERRAIN_NAMES = ['Meer', 'Land', 'Wald', 'Gebirge', 'Wüste', 'Schnee', 'Sumpf'] as const;
+export const NCLASS = TERRAIN_NAMES.length - 1;          // highest terrain class
 export const SEA_RGB = [95, 158, 196];
-export const TERRAIN_SWATCH = ['#5f9ec4', '#e9d9a6', '#8cb266', '#b8aa96'];
-const COLORS: number[][] = [[0, 0, 0], [233, 217, 166], [140, 178, 102], [184, 170, 150]];
+export const TERRAIN_SWATCH = ['#5f9ec4', '#cfd98f', '#78a85c', '#b8aa96', '#e8c87a', '#f3f8fa', '#8fa57a'];
+const COLORS: number[][] = [[0, 0, 0], [207, 217, 143], [120, 168, 92], [184, 170, 150], [232, 200, 122], [243, 248, 250], [143, 165, 122]];
 const INK_RGB = [58, 42, 29], SHALLOW_RGB = [168, 214, 232], RIPPLE_RGB = [236, 247, 252];
 const R = 7;                      // border cells a chunk needs from its neighbours (widest smoothing kernel)
 
@@ -128,9 +129,11 @@ export class Terrain {
     let any = false, solid = pad[0] !== 0; for (let i = 0; i < pad.length; i++) { if (pad[i]) any = true; if (pad[i] !== pad[0]) solid = false; }
     if (!any) return;                                    // nothing but sea around here
     if (solid) { const c = COLORS[pad[0]]; ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; ctx.fillRect(0, 0, N, N); return; }   // deep inside one biome: no edges to draw
-    // tight class fields ([1 2 1] twice): crisp coast with no cell staircase
-    const f: Float32Array[] = [], tmp = new Float32Array(P * P);
-    for (let c = 1; c <= 3; c++) {
+    // tight class fields ([1 2 1] twice): crisp coast with no cell staircase. Only classes that occur here get a field.
+    const f: (Float32Array | undefined)[] = [], tmp = new Float32Array(P * P), has = new Uint8Array(NCLASS + 1), pc: number[] = [];
+    for (let i = 0; i < pad.length; i++) has[pad[i]] = 1;
+    for (let c = 1; c <= NCLASS; c++) {
+      if (!has[c]) continue; pc.push(c);
       const out = new Float32Array(P * P); f[c] = out;
       for (let y = 0; y < P; y++) for (let x = 1; x < P - 1; x++) { const i = y * P + x; tmp[i] = ((pad[i - 1] === c ? 1 : 0) + (pad[i] === c ? 2 : 0) + (pad[i + 1] === c ? 1 : 0)) / 4; }
       for (let y = 1; y < P - 1; y++) for (let x = 1; x < P - 1; x++) { const i = y * P + x; out[i] = (tmp[i - P] + 2 * tmp[i] + tmp[i + P]) / 4; }
@@ -143,7 +146,7 @@ export class Terrain {
       for (let y = 0; y < P; y++) for (let x = 0; x < P; x++) { let a = 0; for (let k = -3; k <= 3; k++) { const yy = y + k; if (yy >= 0 && yy < P) a += hz[yy * P + x]; } vt[y * P + x] = a / 7; }
       wide = vt;
     }
-    const img = ctx.createImageData(N, N), d = img.data, f1 = f[1], f2 = f[2], f3 = f[3];
+    const img = ctx.createImageData(N, N), d = img.data, npc = pc.length;
     const ink = S === 1 ? 0.2 : S === 2 ? 0.14 : 0.11, rip = S === 1 ? 1.9 : S === 2 ? 1.35 : 1;      // thicker lines when sampled coarsely
     for (let oy = 0; oy < N; oy++) {
       const fy = (oy + 0.5) / S - 0.5, y0 = Math.floor(fy), ty = fy - y0;
@@ -152,15 +155,16 @@ export class Terrain {
         const k00 = (1 - tx) * (1 - ty), k10 = tx * (1 - ty), k01 = (1 - tx) * ty, k11 = tx * ty;
         const wl = wide[i] * k00 + wide[i + 1] * k10 + wide[i + P] * k01 + wide[i + P + 1] * k11;
         if (wl < 0.015) continue;
-        const w1 = f1[i] * k00 + f1[i + 1] * k10 + f1[i + P] * k01 + f1[i + P + 1] * k11;
-        const w2 = f2[i] * k00 + f2[i + 1] * k10 + f2[i + P] * k01 + f2[i + P + 1] * k11;
-        const w3 = f3[i] * k00 + f3[i + 1] * k10 + f3[i + P] * k01 + f3[i + P + 1] * k11;
-        const land = w1 + w2 + w3, o = (oy * N + ox) * 4, edge = 1 - smooth(0, ink, Math.abs(land - 0.5));   // ink coastline band
+        let land = 0, cr = 0, cg = 0, cb = 0;
+        for (let q = 0; q < npc; q++) {
+          const c = pc[q], fc = f[c]!, w = fc[i] * k00 + fc[i + 1] * k10 + fc[i + P] * k01 + fc[i + P + 1] * k11;
+          land += w; cr += w * COLORS[c][0]; cg += w * COLORS[c][1]; cb += w * COLORS[c][2];
+        }
+        const o = (oy * N + ox) * 4, edge = 1 - smooth(0, ink, Math.abs(land - 0.5));   // ink coastline band
         let r: number, g: number, bl: number, al: number;
         if (land > 0.4) {
-          const sum = w1 + w2 + w3, rim = 0.9 + 0.1 * smooth(0.5, 0.95, land);
-          r = (w1 * COLORS[1][0] + w2 * COLORS[2][0] + w3 * COLORS[3][0]) / sum * rim; g = (w1 * COLORS[1][1] + w2 * COLORS[2][1] + w3 * COLORS[3][1]) / sum * rim;
-          bl = (w1 * COLORS[1][2] + w2 * COLORS[2][2] + w3 * COLORS[3][2]) / sum * rim; al = smooth(0.4, 0.6, land);
+          const rim = (0.9 + 0.1 * smooth(0.5, 0.95, land)) / land;
+          r = cr * rim; g = cg * rim; bl = cb * rim; al = smooth(0.4, 0.6, land);
         } else {
           // shallows: a soft lighter band, plus thin wavy ripple lines that follow the coast
           r = SHALLOW_RGB[0]; g = SHALLOW_RGB[1]; bl = SHALLOW_RGB[2]; al = 0.55 * smooth(0.04, 0.34, wl);
@@ -187,16 +191,18 @@ export class Terrain {
    * pxPerCell = device pixels one cell covers at the current zoom; picks the render quality.
    * budgetMs limits re-rendering per call (interactive use); chunks left over are drawn stale and caught up next frame.
    */
-  draw(ctx: CanvasRenderingContext2D, v: { x0: number; y0: number; x1: number; y1: number }, pxPerCell: number, budgetMs = Infinity) {
+  draw(ctx: CanvasRenderingContext2D, v: { x0: number; y0: number; x1: number; y1: number }, pxPerCell: number, budgetMs = Infinity): boolean {
+    let pending = false;
     const need = pxPerCell <= 1 ? 1 : pxPerCell <= 2 ? 2 : 3, t0 = performance.now();
     ctx.imageSmoothingEnabled = true;
     for (const [k, ch] of this.chunks) {
       const [cx, cy] = k.split(',').map(Number), wx = cx * CHUNK_WORLD, wy = cy * CHUNK_WORLD;
       if (wx > v.x1 || wy > v.y1 || wx + CHUNK_WORLD < v.x0 || wy + CHUNK_WORLD < v.y0) continue;
       if ((ch.dirty || ch.s !== need) && performance.now() - t0 < budgetMs) this.redraw(cx, cy, ch, need);
-      else if (ch.s === 0) this.preview(ch);
+      else { if (ch.dirty || ch.s !== need) pending = true; if (ch.s === 0) this.preview(ch); }
       if (ch.s) ctx.drawImage(ch.canvas, wx, wy, CHUNK_WORLD, CHUNK_WORLD);
     }
+    return pending;
   }
 
   /** Tight bounds of painted land in world units, or null if empty. */
@@ -245,7 +251,7 @@ export function rleDecode(b64: string, size: number): Uint8Array {
   const s = atob(b64), out = new Uint8Array(size); let p = 0;
   for (let i = 0; i + 2 < s.length; i += 3) {
     const r = s.charCodeAt(i) | (s.charCodeAt(i + 1) << 8), v = s.charCodeAt(i + 2);
-    if (v > 3 || p + r > size) throw new Error('Terrain-Daten beschädigt');
+    if (v > NCLASS || p + r > size) throw new Error('Terrain-Daten beschädigt');
     out.fill(v, p, p + r); p += r;
   }
   if (p !== size) throw new Error('Terrain-Daten beschädigt');

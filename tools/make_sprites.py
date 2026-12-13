@@ -434,12 +434,15 @@ def snippet_lighthouse():
     wv = line('M-4 128 C6 122 14 134 24 128 C34 122 44 134 54 128 C64 122 72 134 82 128', '#fff', 2, .8)
     svg('lighthouse', 100, 140, f'<g transform="translate(10 12)">{beams}{rock}{tower}{door}{gallery}{lantern}{cap}{wv}</g>')
 
-if __name__ == '__main__':
+def build_base():
     os.makedirs(OUT, exist_ok=True)
     for f in [snippet_mountain, snippet_range, snippet_hills, snippet_tree, snippet_pine, snippet_bush, snippet_rock, snippet_crag, snippet_waves,
               snippet_house, snippet_cottage, snippet_barn, snippet_church, snippet_windmill, snippet_tower, snippet_walls, snippet_castle_svg, snippet_town,
               snippet_ship, snippet_serpent, snippet_dragon, snippet_compass,
               snippet_dune, snippet_palm, snippet_cactus, snippet_snowpine, snippet_deadtree, snippet_swamp, snippet_bridge, snippet_ruin, snippet_tent, snippet_lighthouse]:
         f()
+
+if __name__ == '__main__':
     import json
+    build_base()
     json.dump(MANIFEST, open(os.path.join(os.path.dirname(__file__), '..', 'src', 'sprites.json'), 'w'), indent=1)

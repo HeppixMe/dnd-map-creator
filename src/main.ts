@@ -106,9 +106,9 @@ function contentBounds() {
   return x0 === Infinity ? null : { x0, y0, x1, y1 };
 }
 /** Whole-map export: every object is drawn (zoom ranges ignored) and the image is as large as is practical. */
-const EXPORT_MAX_SIDE = 8192, EXPORT_MAX_PIXELS = 50e6;
+const EXPORT_MAX_SIDE = 16384, EXPORT_MAX_PIXELS = 170e6;
 function exportSize(bw: number, bh: number) {
-  const z = Math.min(2, EXPORT_MAX_SIDE / bw, EXPORT_MAX_SIDE / bh, Math.sqrt(EXPORT_MAX_PIXELS / (bw * bh)));
+  const z = Math.min(4, EXPORT_MAX_SIDE / bw, EXPORT_MAX_SIDE / bh, Math.sqrt(EXPORT_MAX_PIXELS / (bw * bh)));
   return { z, w: Math.ceil(bw * z), h: Math.ceil(bh * z) };
 }
 /** A canvas the browser really accepts: some (Safari, phones) silently give a blank canvas above their pixel limit. */
@@ -139,8 +139,8 @@ function exportPng(whole: boolean, shrinkTry = 0) {
     c = r.c; name = 'karte-gesamt.png';
     if (r.moved) setTimeout(() => toast(`${r.moved} Beschriftung${r.moved === 1 ? '' : 'en'} im Export verschoben, damit nichts überlappt`), 400);
   } else {
-    c = document.createElement('canvas'); c.width = Math.round(view.w * 2); c.height = Math.round(view.h * 2); name = 'karte-ansicht.png';
-    render(c.getContext('2d')!, doc, cam, view.w, view.h, 2, { showAll: !ui.lod, layers: ui.layers });
+    c = document.createElement('canvas'); c.width = Math.round(view.w * 4); c.height = Math.round(view.h * 4); name = 'karte-ansicht.png';
+    render(c.getContext('2d')!, doc, cam, view.w, view.h, 4, { showAll: !ui.lod, layers: ui.layers });
   }
   c.toBlob(bl => {
     if (bl) { download(bl, name); toast(`PNG exportiert (${c.width} × ${c.height} px)`); return; }

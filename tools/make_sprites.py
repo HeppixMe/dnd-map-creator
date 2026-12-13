@@ -1,0 +1,329 @@
+"""Generates all map sprites as SVG (own work, CC0). One shared hand-inked style:
+warm watercolour fills, brown ink outlines, curved hatching and swirls.
+Run: python3 -I tools/make_sprites.py   (writes public/sprites/*.svg)"""
+import os, itertools
+
+INK = '#3a2a1d'
+OUT = os.path.join(os.path.dirname(__file__), '..', 'public', 'sprites')
+_ids = itertools.count(1)
+
+def shape(d, fill, shade='', sw=3, extra_stroke=''):
+    """Filled path with clipped shading layer and an ink outline on top."""
+    i = next(_ids)
+    return (f'<defs><clipPath id="c{i}"><path d="{d}"/></clipPath></defs>'
+            f'<path d="{d}" fill="{fill}"/><g clip-path="url(#c{i})">{shade}</g>'
+            f'<path d="{d}" fill="none" stroke="{INK}" stroke-width="{sw}" {extra_stroke}/>')
+
+def line(d, color=INK, w=1.8, op=1, extra=''):
+    return f'<path d="{d}" fill="none" stroke="{color}" stroke-width="{w}" stroke-opacity="{op}" {extra}/>'
+
+def fillp(d, color, op=1):
+    return f'<path d="{d}" fill="{color}" fill-opacity="{op}"/>'
+
+def shadow(cx, cy, rx, ry, op=.22):
+    return f'<ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" fill="{INK}" opacity="{op}"/>'
+
+PAD = 12
+# width in world units each sprite should cover on the map (height follows the aspect ratio)
+WORLD_WIDTH = {'mountain': 120, 'range': 270, 'hills': 110, 'crag': 84, 'rock': 32, 'tree': 34, 'pine': 28, 'bush': 26, 'waves': 64,
+               'house': 38, 'cottage': 42, 'barn': 50, 'church': 46, 'windmill': 52, 'tower': 40, 'walls': 90, 'castle': 120, 'town': 124,
+               'ship': 76, 'serpent': 96, 'dragon': 100, 'compass': 120}
+MANIFEST = {}
+
+def svg(name, w, h, body):
+    W, H = w + 2 * PAD, h + 2 * PAD
+    s = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">'
+         f'<g transform="translate({PAD} {PAD})" stroke-linejoin="round" stroke-linecap="round">{body}</g></svg>')
+    open(os.path.join(OUT, name + '.svg'), 'w').write(s)
+    MANIFEST[name] = {'w': W, 'h': H, 'world': WORLD_WIDTH[name]}
+    print(name, W, H)
+
+# palette
+LEAF, LEAF_D, LEAF_L = '#79a95a', '#4a7c3f', '#b4d98a'
+PINE, PINE_D, PINE_L = '#4f8a5a', '#2f6146', '#86bd86'
+WOOD, WOOD_D = '#9a6638', '#6b4423'
+STONE, STONE_D, STONE_L = '#c4b8a3', '#8f8473', '#e6dcc8'
+ROOF, ROOF_D, ROOF_L = '#c0583e', '#8e3a2b', '#e08a62'
+CREAM, CREAM_D = '#f3e4bd', '#d9c391'
+THATCH, THATCH_D, THATCH_L = '#dba84a', '#a87a2b', '#f2cf7a'
+SNOW = '#fbf8ef'
+WATER, WATER_D, WATER_L = '#6fa8c9', '#3f78a0', '#b9dcee'
+
+# ------------------------------------------------------------------ nature
+def mountain_body():
+    d = 'M4 112 C20 98 30 80 42 60 C50 46 58 32 64 18 C67 10 73 8 76 14 C84 30 90 40 98 54 C110 74 124 96 138 112 C104 119 40 119 4 112 Z'
+    shade = (fillp('M72 8 C78 30 80 52 76 72 C73 88 80 102 92 120 L144 120 L144 0 Z', '#6e6354', .55)
+             + line('M62 40 C52 58 44 74 28 96', INK, 1.7, .55) + line('M56 54 C52 70 46 84 40 100', INK, 1.4, .4)
+             + line('M70 36 C66 56 62 76 56 100', INK, 1.5, .5)
+             + line('M86 56 C90 72 96 88 110 104', '#fff', 1.6, .35) + line('M94 64 C98 78 106 92 118 104', INK, 1.4, .45)
+             + line('M78 80 C80 92 84 100 90 112', INK, 1.4, .45)
+             + fillp('M4 112 C40 104 100 104 138 112 L138 122 L4 122 Z', '#6e6354', .35))
+    base = shape(d, '#c2b7a2', shade, 3.2)
+    cap = shape('M50 48 C56 38 60 28 64 18 C67 10 73 8 76 14 C82 26 88 36 96 50 C90 46 86 54 80 48 C76 56 72 48 68 54 C64 46 60 56 56 48 C54 52 52 50 50 48 Z',
+                SNOW, fillp('M76 14 C82 26 88 36 96 50 C90 46 86 54 80 48 C76 56 76 40 76 14Z', '#bcd0e0', .8), 2.4)
+    return base + cap
+
+def snippet_mountain():
+    svg('mountain', 142, 124, shadow(72, 116, 58, 5, .18) + mountain_body())
+
+def snippet_range():
+    m = mountain_body()
+    body = (shadow(140, 148, 125, 6, .18)
+            + f'<g transform="translate(0 40) scale(.78)">{mountain_body()}</g>'
+            + f'<g transform="translate(150 36) scale(.82)">{mountain_body()}</g>'
+            + f'<g transform="translate(56 0) scale(1.1)">{m}</g>')
+    svg('range', 290, 156, body)
+
+def snippet_hills():
+    def hill(x, y, s, c1, c2):
+        d = f'M{x} {y} C{x+8*s} {y-30*s} {x+44*s} {y-36*s} {x+60*s} {y-14*s} C{x+66*s} {y-6*s} {x+68*s} {y-2*s} {x+70*s} {y} Z'
+        sh = (fillp(f'M{x+34*s} {y-30*s} C{x+54*s} {y-24*s} {x+66*s} {y-8*s} {x+72*s} {y+2*s} L{x+30*s} {y+2*s} Z', '#000', .12)
+              + line(f'M{x+14*s} {y-8*s} C{x+20*s} {y-18*s} {x+30*s} {y-22*s} {x+40*s} {y-22*s}', '#e8f2c0', 2.2, .7)
+              + line(f'M{x+28*s} {y-6*s} C{x+36*s} {y-8*s} {x+44*s} {y-6*s} {x+50*s} {y-2*s}', INK, 1.3, .35))
+        return shape(d, c1, sh, 2.8)
+    body = shadow(80, 58, 74, 4, .15) + hill(4, 56, 1.1, '#9cc16c', '') + hill(70, 56, 1.0, '#86b25c', '') + hill(34, 56, .9, '#a9cb78', '')
+    svg('hills', 160, 64, body)
+
+def snippet_tree():
+    trunk = shape('M44 118 C47 104 45 96 38 86 C44 88 56 88 62 86 C55 96 53 104 56 118 C52 120 48 120 44 118 Z', WOOD,
+                  fillp('M52 86 L66 86 L60 120 L52 120 Z', '#000', .18) + line('M48 112 C50 104 48 98 46 92', WOOD_D, 1.6), 2.6)
+    d = 'M50 6 C65 2 82 10 82 25 C96 27 102 46 91 58 C99 72 86 88 70 85 C62 96 41 96 33 85 C17 89 5 73 13 59 C3 46 9 28 24 25 C24 12 36 4 50 6 Z'
+    sh = (fillp('M10 60 C24 74 38 78 52 76 C68 78 84 70 94 56 L100 100 L0 100 Z', LEAF_D, .7)
+          + line('M26 36 C32 24 46 20 56 26', LEAF_L, 3.6) + line('M60 42 C68 34 78 38 78 48', LEAF_L, 3) + line('M22 52 C26 46 32 44 36 46', LEAF_L, 2.4)
+          + line('M44 56 C50 52 58 54 60 60', LEAF_D, 2, .8) + line('M70 66 C74 62 80 62 82 66', LEAF_D, 2, .8))
+    svg('tree', 100, 122, shadow(50, 118, 30, 4) + trunk + shape(d, LEAF, sh, 3.2))
+
+def snippet_pine():
+    tiers = ''
+    for k, (y0, w, hgt) in enumerate([(8, 22, 40), (34, 30, 44), (62, 38, 48)]):
+        cx = 40
+        d = (f'M{cx} {y0} C{cx+4} {y0+14} {cx+w*.6} {y0+hgt*.55} {cx+w} {y0+hgt-4} '
+             f'C{cx+w*.7} {y0+hgt+2} {cx+w*.4} {y0+hgt-2} {cx+w*.25} {y0+hgt+3} C{cx+w*.1} {y0+hgt-2} {cx-w*.1} {y0+hgt+2} {cx-w*.25} {y0+hgt+3} '
+             f'C{cx-w*.4} {y0+hgt-2} {cx-w*.7} {y0+hgt+2} {cx-w} {y0+hgt-4} C{cx-w*.6} {y0+hgt*.55} {cx-4} {y0+14} {cx} {y0} Z')
+        sh = (fillp(f'M{cx} {y0} C{cx+6} {y0+20} {cx+w} {y0+hgt-6} {cx+w+4} {y0+hgt+6} L{cx} {y0+hgt+6} Z', PINE_D, .65)
+              + line(f'M{cx-w*.5} {y0+hgt*.55} C{cx-w*.3} {y0+hgt*.4} {cx-w*.2} {y0+hgt*.3} {cx-4} {y0+hgt*.2}', PINE_L, 2.4)
+              + line(f'M{cx-w*.6} {y0+hgt*.85} C{cx-w*.4} {y0+hgt*.7} {cx-w*.25} {y0+hgt*.62} {cx-6} {y0+hgt*.55}', PINE_L, 2.4))
+        tiers += shape(d, PINE, sh, 2.8)
+    trunk = shape('M36 104 L44 104 L45 122 L35 122 Z', WOOD, '', 2.4)
+    svg('pine', 80, 126, shadow(40, 122, 24, 3.5) + trunk + tiers)
+
+def snippet_bush():
+    d = 'M8 42 C0 32 6 20 18 20 C20 10 34 6 42 14 C52 8 66 14 64 26 C74 28 76 40 66 44 C50 48 24 48 8 42 Z'
+    sh = (fillp('M0 36 C20 44 50 46 78 34 L78 56 L0 56 Z', LEAF_D, .55) + line('M16 28 C22 20 30 18 36 20', LEAF_L, 2.6) + line('M44 22 C50 18 58 20 60 26', LEAF_L, 2.4))
+    berries = ''.join(f'<circle cx="{x}" cy="{y}" r="2.6" fill="#c2402f" stroke="{INK}" stroke-width="1"/>' for x, y in [(26, 34), (40, 30), (54, 36), (34, 40)])
+    svg('bush', 78, 54, shadow(38, 50, 30, 3) + shape(d, LEAF, sh, 2.8) + berries)
+
+def snippet_rock():
+    d = 'M6 46 C2 32 12 18 28 14 C38 6 56 10 62 24 C72 30 74 42 66 48 C46 52 22 52 6 46 Z'
+    sh = (fillp('M44 10 C60 14 72 30 76 52 L30 52 Z', '#000', .2) + line('M16 34 C22 24 32 20 42 22', '#f4efe2', 2.6, .8)
+          + line('M20 42 C34 38 46 40 58 44', INK, 1.5, .45) + line('M34 28 C38 32 38 38 36 42', INK, 1.4, .4))
+    svg('rock', 78, 56, shadow(38, 52, 32, 3) + shape(d, STONE, sh, 2.8))
+
+def snippet_crag():
+    def rock(d, sh=''):
+        return shape(d, STONE, fillp(d, '#000', 0) + sh, 2.8)
+    b = shadow(52, 84, 46, 4)
+    b += rock('M4 82 C0 66 8 52 22 50 C26 38 44 36 50 48 C60 52 62 66 56 82 C40 86 18 86 4 82 Z',
+              fillp('M40 40 C60 50 66 66 60 88 L24 88 Z', '#000', .18) + line('M12 70 C22 64 32 64 44 68', INK, 1.5, .5) + line('M14 58 C22 52 30 52 36 54', '#f4efe2', 2.4, .8))
+    b += rock('M44 82 C42 62 52 42 66 32 C74 20 92 22 98 38 C108 46 108 64 100 82 C80 88 60 88 44 82 Z',
+              fillp('M78 24 C100 34 110 60 102 90 L60 90 Z', '#000', .2) + line('M56 70 C70 62 84 62 98 68', INK, 1.5, .5) + line('M60 52 C70 44 80 42 88 44', '#f4efe2', 2.4, .8)
+              + line('M70 40 C74 50 74 58 72 66', INK, 1.4, .4))
+    b += f'<g fill="#e7c25a" stroke="{INK}" stroke-width="1"><path d="M72 56 l3 -5 l3 5 l-3 4z"/><path d="M26 64 l2.4 -4 l2.4 4 l-2.4 3z"/></g>'
+    svg('crag', 108, 90, b)
+
+def snippet_waves():
+    def w(y, x0, x1, c):
+        d = f'M{x0} {y}'
+        x = x0
+        while x < x1 - 14:
+            d += f' c4 -9 12 -9 14 0 c2 8 10 8 14 -2'
+            x += 28
+        return line(d, c, 2.6, .95)
+    svg('waves', 90, 36, w(8, 4, 86, WATER_D) + w(18, 14, 80, '#fff') + w(28, 2, 70, WATER_D))
+
+# ------------------------------------------------------------------ buildings
+def house_body(roof=ROOF, roof_d=ROOF_D, roof_l=ROOF_L):
+    smoke = line('M64 22 C58 16 68 10 62 4 C58 0 66 -4 62 -8', '#9a948a', 3, .7)
+    chim = shape('M58 26 L70 26 L70 46 L58 46 Z', STONE, line('M58 32 L70 32', INK, 1.2, .5) + line('M58 38 L70 38', INK, 1.2, .5), 2.4)
+    walls = shape('M14 54 L76 54 L76 98 C60 101 30 101 14 98 Z', CREAM,
+                  line('M14 66 L76 66', WOOD, 2.6, .9) + line('M30 54 L30 99', WOOD, 2.6, .9) + line('M60 54 L60 99', WOOD, 2.6, .9)
+                  + line('M30 66 L60 99', WOOD, 2.2, .6) + fillp('M60 54 L80 54 L80 100 L60 100 Z', '#000', .14), 2.8)
+    door = shape('M36 99 L36 82 C36 72 52 72 52 82 L52 99 Z', WOOD, line('M44 74 L44 99', WOOD_D, 1.3), 2.4)
+    win = shape('M16 74 L26 74 L26 86 L16 86 Z', '#a9d3e8', line('M21 74 L21 86 M16 80 L26 80', INK, 1.2), 2)
+    rf = 'M6 56 C16 40 30 24 45 12 C60 24 74 40 84 56 C64 60 26 60 6 56 Z'
+    rsh = (fillp('M45 12 C60 24 74 40 90 58 L45 62 Z', roof_d, .6)
+           + ''.join(line(f'M{12+i*7} {54-i*2.5} C{22+i*8} {42-i*3} {30+i*8} {34-i*3} {38+i*7} {26-i*1}', roof_d, 1.3, .55) for i in range(0, 7, 2))
+           + line('M18 52 C30 44 40 32 45 20', roof_l, 2.6, .8))
+    roof_s = shape(rf, roof, rsh, 3)
+    return chim + smoke + walls + door + win + roof_s
+
+def snippet_house():
+    svg('house', 90, 106, shadow(45, 101, 36, 4) + f'<g transform="translate(0 8)">{house_body()}</g>')
+
+def snippet_cottage():
+    smoke = line('M78 22 C72 16 82 10 76 4 C72 0 80 -4 76 -8', '#9a948a', 3, .7)
+    chim = shape('M70 28 L82 28 L82 48 L70 48 Z', STONE, line('M70 34 L82 34', INK, 1.2, .5), 2.4)
+    walls = shape('M14 58 C14 56 90 56 90 58 L90 100 C70 104 34 104 14 100 Z', '#e9d6a6',
+                  fillp('M60 56 L94 56 L94 104 L60 104 Z', '#000', .13) + line('M14 72 C40 76 66 76 90 72', CREAM_D, 1.8) + line('M14 86 C40 90 66 90 90 86', CREAM_D, 1.8), 2.8)
+    door = shape('M44 102 L44 82 C44 70 60 70 60 82 L60 102 Z', WOOD, line('M52 72 L52 102', WOOD_D, 1.3), 2.4)
+    win = shape('M20 74 C20 68 32 68 32 74 L32 88 L20 88 Z', '#a9d3e8', line('M26 70 L26 88', INK, 1.1), 2)
+    roof = 'M4 62 C4 34 26 12 52 10 C78 12 100 34 100 62 C84 56 66 66 52 62 C38 66 20 56 4 62 Z'
+    rsh = (fillp('M52 10 C80 14 100 36 102 66 L52 66 Z', THATCH_D, .5)
+           + ''.join(line(f'M{10+i*10} 58 C{16+i*10} 40 {30+i*7} 24 52 14', THATCH_D, 1.4, .6) for i in range(0, 8, 2))
+           + line('M14 54 C22 38 36 24 50 16', THATCH_L, 3, .85) + line('M10 62 C20 58 28 66 38 62 C48 66 58 58 68 64 C78 58 90 66 98 62', THATCH_D, 1.8, .8))
+    svg('cottage', 104, 112, shadow(52, 106, 40, 4) + f'<g transform="translate(0 6)">{chim}{smoke}{walls}{door}{win}{shape(roof, THATCH, rsh, 3)}</g>')
+
+def snippet_barn():
+    walls = shape('M12 52 L100 52 L100 100 C76 104 36 104 12 100 Z', '#b5603f',
+                  ''.join(line(f'M{12+i*11} 52 L{12+i*11} 102', '#7e3d25', 1.6, .7) for i in range(1, 8)) + fillp('M70 52 L104 52 L104 104 L70 104 Z', '#000', .15), 2.8)
+    door = shape('M38 101 L38 72 C38 64 74 64 74 72 L74 101 Z', '#7e4a2a', line('M56 66 L56 101', INK, 1.6) + line('M38 74 L74 100', CREAM, 2.4, .8) + line('M74 74 L38 100', CREAM, 2.4, .8), 2.6)
+    roof = 'M4 56 C8 36 20 20 36 12 C46 8 66 8 76 12 C92 20 104 36 108 56 C76 62 36 62 4 56 Z'
+    rsh = (fillp('M56 8 C84 12 104 36 112 60 L56 62 Z', '#000', .2) + line('M16 50 C24 34 36 22 50 16', '#8fa4ad', 3, .8)
+           + ''.join(line(f'M{10+i*13} 56 C{14+i*13} 40 {26+i*11} 26 {38+i*10} 16', '#41525a', 1.3, .55) for i in range(0, 6, 2)))
+    hay = shape('M44 34 C44 26 52 22 56 22 C62 22 68 28 68 34 Z', THATCH, line('M48 32 C54 28 60 28 64 32', THATCH_D, 1.4), 2)
+    svg('barn', 112, 112, shadow(56, 106, 46, 4) + f'<g transform="translate(0 4)">{walls}{door}{shape(roof, "#6f7f88", rsh, 3)}{hay}</g>')
+
+def snippet_church():
+    nave = shape('M8 70 L72 70 L72 108 C54 111 26 111 8 108 Z', CREAM, line('M8 82 L72 82', CREAM_D, 1.5) + fillp('M52 70 L76 70 L76 112 L52 112 Z', '#000', .13), 2.8)
+    nroof = shape('M2 72 C18 60 30 52 40 46 C50 52 62 60 78 72 C54 76 26 76 2 72 Z', ROOF, fillp('M40 46 C54 54 66 62 82 74 L40 76 Z', ROOF_D, .55) + line('M14 68 C24 60 32 54 40 50', ROOF_L, 2.4, .8), 2.8)
+    tower = shape('M84 40 L112 40 L112 108 C104 111 92 111 84 108 Z', STONE, line('M84 56 L112 56', INK, 1.1, .4) + line('M84 74 L112 74', INK, 1.1, .4) + fillp('M100 40 L116 40 L116 112 L100 112 Z', '#000', .15), 2.8)
+    belfry = shape('M90 44 L90 58 C90 52 106 52 106 58 L106 44 Z', '#3b2a1d', '', 1.6)
+    spire = shape('M80 42 C88 30 94 14 98 -2 C102 14 108 30 116 42 C102 46 94 46 80 42 Z', ROOF, fillp('M98 -2 C104 16 110 30 118 44 L98 46 Z', ROOF_D, .55) + line('M88 36 C92 26 96 16 98 6', ROOF_L, 2.2, .8), 2.8)
+    cross = line('M98 -2 L98 -14 M93 -9 L103 -9', INK, 2.4)
+    door = shape('M30 109 L30 92 C30 82 46 82 46 92 L46 109 Z', WOOD, line('M38 85 L38 109', WOOD_D, 1.3), 2.4)
+    win = ''.join(shape(f'M{x} 90 L{x} 80 C{x} 72 {x+8} 72 {x+8} 80 L{x+8} 90 Z', '#a9d3e8', '', 2) for x in (14, 58))
+    rose = f'<circle cx="38" cy="62" r="0"/>'
+    svg('church', 120, 124, shadow(60, 118, 50, 4) + f'<g transform="translate(0 12)">{nave}{door}{win}{nroof}{tower}{belfry}{spire}{cross}</g>')
+
+def snippet_windmill():
+    tower = shape('M30 124 C32 104 34 86 36 66 L66 66 C68 86 70 104 72 124 C60 128 42 128 30 124 Z', CREAM,
+                  fillp('M54 66 L74 66 L76 128 L54 128 Z', '#000', .15) + line('M34 84 C46 88 56 88 68 84', CREAM_D, 1.8) + line('M32 104 C46 108 58 108 70 104', CREAM_D, 1.8), 2.8)
+    door = shape('M44 126 L44 112 C44 104 58 104 58 112 L58 126 Z', WOOD, '', 2.2)
+    cap = shape('M30 68 C30 48 44 38 51 38 C58 38 72 48 72 68 C60 72 42 72 30 68 Z', ROOF, fillp('M52 38 C66 42 74 54 74 70 L52 72 Z', ROOF_D, .55) + line('M38 62 C40 52 46 46 52 44', ROOF_L, 2.2, .8), 2.8)
+    blades = ''
+    for a in (18, 108, 198, 288):
+        blades += (f'<g transform="rotate({a} 51 54)">'
+                   + shape('M51 54 C47 40 44 22 46 4 C58 6 68 14 70 24 C64 36 58 46 51 54 Z', '#f6ecd0',
+                           line('M54 46 C54 34 56 22 60 10', INK, 1.1, .6) + line('M50 40 C52 30 54 20 56 12', INK, 1.1, .6) + line('M58 44 C60 36 63 28 66 22', INK, 1.1, .6), 2.2)
+                   + '</g>')
+    hub = f'<circle cx="51" cy="54" r="5" fill="{WOOD}" stroke="{INK}" stroke-width="2.4"/>'
+    svg('windmill', 102, 134, shadow(51, 128, 30, 4) + tower + door + cap + blades + hub)
+
+def snippet_tower():
+    body = shape('M16 124 C18 100 20 76 22 50 L58 50 C60 76 62 100 64 124 C52 128 28 128 16 124 Z', STONE,
+                 fillp('M42 50 L66 50 L68 128 L42 128 Z', '#000', .17)
+                 + ''.join(line(f'M{20+ (i%2)*8} {64+i*14} C34 {68+i*14} 48 {68+i*14} 62 {64+i*14}', INK, 1.2, .38) for i in range(5)), 2.8)
+    crown = shape('M14 52 L14 42 L24 42 L24 48 L32 48 L32 42 L48 42 L48 48 L56 48 L56 42 L66 42 L66 52 C50 56 30 56 14 52 Z', STONE_L, fillp('M40 42 L68 42 L68 56 L40 56 Z', '#000', .12), 2.6)
+    roof = shape('M18 44 C26 30 34 16 40 -2 C46 16 54 30 62 44 C48 48 32 48 18 44 Z', ROOF, fillp('M40 -2 C48 16 56 30 64 46 L40 48 Z', ROOF_D, .55) + line('M26 38 C32 28 36 16 40 6', ROOF_L, 2.4, .8), 2.8)
+    flag = shape('M40 -2 L40 -26', INK, '', 2.4).replace('fill="' + INK + '"', 'fill="none"') + shape('M40 -26 C50 -32 58 -22 70 -28 C66 -20 66 -14 70 -8 C58 -14 50 -6 40 -12 Z', '#c0392b', line('M46 -22 C54 -24 60 -20 66 -22', '#f6b0a0', 1.6, .8), 2)
+    win = shape('M34 84 L34 74 C34 68 46 68 46 74 L46 84 Z', '#1f1710', '', 2)
+    svg('tower', 80, 150, shadow(40, 126, 28, 4) + f'<g transform="translate(0 28)">{body}{win}{crown}{roof}{flag}</g>')
+
+def snippet_walls():
+    wall = shape('M4 72 L4 38 L16 38 L16 30 L28 30 L28 38 L44 38 L44 30 L56 30 L56 38 L72 38 L72 30 L84 30 L84 38 L100 38 L100 30 L112 30 L112 38 L130 38 L130 72 C100 78 34 78 4 72 Z', STONE,
+                 fillp('M70 28 L134 28 L134 80 L70 80 Z', '#000', .13)
+                 + ''.join(line(f'M{8+ (j%2)*12+i*24} {46+j*10} C{14+ (j%2)*12+i*24} {44+j*10} {20+ (j%2)*12+i*24} {44+j*10} {26+ (j%2)*12+i*24} {46+j*10}', INK, 1.2, .4) for j in range(3) for i in range(5)), 2.8)
+    gate = shape('M52 76 L52 54 C52 38 82 38 82 54 L82 76 C72 78 62 78 52 76 Z', '#2b1d12', line('M67 42 L67 77', WOOD, 1.6) + line('M54 60 L80 60', WOOD, 1.6), 2.6)
+    svg('walls', 134, 86, shadow(67, 80, 60, 3.5) + wall + gate)
+
+def snippet_castle():
+    def tower(x, h, w=26):
+        t = shape(f'M{x} 120 C{x+1} {120-h*.5} {x+2} {120-h*.8} {x+3} {110-h} L{x+w-3} {110-h} C{x+w-2} {120-h*.8} {x+w-1} {120-h*.5} {x+w} 120 C{x+w*.6} 124 {x+w*.4} 124 {x} 120 Z', STONE,
+                  fillp(f'M{x+w*.55} {110-h} L{x+w+4} {110-h} L{x+w+4} 124 L{x+w*.55} 124 Z', '#000', .17) + line(f'M{x+2} {120-h*.45} C{x+w*.4} {124-h*.45} {x+w*.6} {124-h*.45} {x+w-2} {120-h*.45}', INK, 1.2, .4), 2.8)
+        cr = shape(f'M{x-3} {112-h} L{x-3} {102-h} L{x+4} {102-h} L{x+4} {107-h} L{x+10} {107-h} L{x+10} {102-h} L{x+w-10} {102-h} L{x+w-10} {107-h} L{x+w-4} {107-h} L{x+w-4} {102-h} L{x+w+3} {102-h} L{x+w+3} {112-h} Z', STONE_L, '', 2.4)
+        rf = shape(f'M{x} {104-h} C{x+5} {88-h} {x+w*.4} {70-h} {x+w/2} {50-h} C{x+w*.6} {70-h} {x+w-5} {88-h} {x+w} {104-h} C{x+w*.6} {108-h} {x+w*.4} {108-h} {x} {104-h} Z', ROOF,
+                   fillp(f'M{x+w/2} {50-h} C{x+w*.7} {70-h} {x+w+2} {90-h} {x+w+2} {106-h} L{x+w/2} {108-h} Z', ROOF_D, .55) + line(f'M{x+5} {96-h} C{x+8} {84-h} {x+w*.4} {70-h} {x+w/2-2} {58-h}', ROOF_L, 2.2, .8), 2.6)
+        fl = line(f'M{x+w/2} {50-h} L{x+w/2} {34-h}', INK, 2.2) + shape(f'M{x+w/2} {34-h} C{x+w/2+8} {30-h} {x+w/2+14} {38-h} {x+w/2+24} {32-h} C{x+w/2+20} {38-h} {x+w/2+20} {42-h} {x+w/2+24} {46-h} C{x+w/2+14} {42-h} {x+w/2+8} {48-h} {x+w/2} {44-h} Z', '#c0392b', '', 1.8)
+        wn = shape(f'M{x+9} {112-h*.6} L{x+9} {102-h*.6} C{x+9} {96-h*.6} {x+w-9} {96-h*.6} {x+w-9} {102-h*.6} L{x+w-9} {112-h*.6} Z', '#1f1710', '', 1.8)
+        return t + wn + cr + rf + fl
+    keep = shape('M52 120 L52 52 L106 52 L106 120 C90 124 68 124 52 120 Z', STONE_L, fillp('M86 52 L110 52 L110 124 L86 124 Z', '#000', .15) + ''.join(line(f'M54 {66+i*14} C70 {70+i*14} 88 {70+i*14} 104 {66+i*14}', INK, 1.2, .38) for i in range(4)), 2.8)
+    kcr = shape('M48 54 L48 42 L58 42 L58 48 L68 48 L68 42 L90 42 L90 48 L100 48 L100 42 L110 42 L110 54 Z', STONE_L, '', 2.6)
+    kroof = shape('M52 44 C62 30 74 18 79 0 C84 18 96 30 106 44 C90 48 68 48 52 44 Z', ROOF, fillp('M79 0 C88 18 100 32 110 46 L79 48 Z', ROOF_D, .55) + line('M60 40 C68 30 74 18 78 8', ROOF_L, 2.4, .8), 2.8)
+    kflag = line('M79 0 L79 -20', INK, 2.4) + shape('M79 -20 C90 -26 98 -16 110 -22 C106 -14 106 -8 110 -2 C98 -8 90 0 79 -4 Z', '#c0392b', '', 2)
+    gate = shape('M68 124 L68 98 C68 82 92 82 92 98 L92 124 Z', '#2b1d12', line('M80 86 L80 124', WOOD, 1.6) + line('M68 104 L92 104', WOOD, 1.6), 2.6)
+    wall = shape('M20 124 L20 78 L132 78 L132 124 C100 128 52 128 20 124 Z', STONE, fillp('M100 78 L136 78 L136 130 L100 130 Z', '#000', .13), 2.8)
+    return shadow(80, 126, 70, 5), tower(0, 60) , tower(128, 60), wall, keep, kcr, kroof, kflag, gate
+
+def snippet_castle_svg():
+    sh, t1, t2, wall, keep, kcr, kroof, kflag, gate = snippet_castle()
+    svg('castle', 160, 150, sh + f'<g transform="translate(0 28)">{wall}{t1}{t2}{keep}{kcr}{kroof}{kflag}{gate}</g>')
+
+def snippet_town():
+    def mini(x, y, s, roof, rd, rl):
+        return f'<g transform="translate({x} {y}) scale({s})">{house_body(roof, rd, rl)}</g>'
+    tw = (f'<g transform="translate(96 4) scale(.5)">'
+          + shape('M16 124 C18 100 20 76 22 50 L58 50 C60 76 62 100 64 124 C52 128 28 128 16 124 Z', STONE, fillp('M42 50 L66 50 L68 128 L42 128 Z', '#000', .17), 2.8)
+          + shape('M18 52 C26 36 34 20 40 -2 C46 20 54 36 62 52 C48 56 32 56 18 52 Z', ROOF, fillp('M40 -2 C48 20 56 36 64 54 L40 56 Z', ROOF_D, .55), 2.8) + '</g>')
+    body = (shadow(80, 112, 70, 5, .2) + tw + mini(-2, 30, .62, ROOF, ROOF_D, ROOF_L) + mini(88, 38, .6, '#4f8a5a', '#2f6146', '#86bd86') + mini(36, 44, .7, ROOF, ROOF_D, ROOF_L) + mini(58, 14, .5, '#6f7f88', '#41525a', '#a8bbc4'))
+    svg('town', 160, 124, body)
+
+# ------------------------------------------------------------------ decoration
+def snippet_ship():
+    hull = shape('M10 74 C18 94 40 104 62 104 C84 104 106 94 114 74 C88 82 36 82 10 74 Z', WOOD,
+                 fillp('M62 78 L120 70 L120 110 L62 110 Z', '#000', .18) + line('M20 84 C40 90 84 90 104 84', WOOD_D, 1.6) + line('M28 94 C46 98 78 98 96 94', WOOD_D, 1.4), 3)
+    mast = line('M62 12 L62 78', INK, 3.4) + line('M62 16 L100 16', INK, 0)
+    s1 = shape('M62 18 C40 24 34 46 38 70 C54 78 72 74 84 68 C88 44 82 22 62 18 Z', '#f6ecd0',
+               fillp('M62 18 C86 24 92 46 84 70 L60 74 Z', '#000', .1) + line('M50 28 C46 42 46 56 48 70', INK, 1.2, .5) + line('M62 22 C58 40 58 56 60 72', INK, 1.2, .5) + line('M74 26 C72 42 72 56 74 70', INK, 1.2, .5)
+               + shape('M56 38 C62 36 66 40 62 46 C58 48 54 44 56 38 Z', '#c0392b', '', 1.4), 2.6)
+    s2 = shape('M88 40 C96 44 104 54 106 66 C100 70 92 70 88 68 C90 58 90 48 88 40 Z', '#f6ecd0', line('M96 48 C98 56 98 62 98 68', INK, 1.1, .5), 2.4)
+    flag = line('M62 12 L62 -2', INK, 2.4) + shape('M62 -2 C70 -6 78 2 88 -2 C84 4 84 8 88 12 C78 8 70 14 62 10 Z', '#c0392b', '', 1.8)
+    wv = (fillp('M0 98 C10 90 20 106 30 98 C40 90 50 106 60 98 C70 90 80 106 90 98 C100 90 110 106 124 98 C126 112 100 124 62 124 C24 124 -2 112 0 98 Z', WATER, .85)
+          + line('M0 98 C10 90 20 106 30 98 C40 90 50 106 60 98 C70 90 80 106 90 98 C100 90 110 106 124 98', INK, 2.4)
+          + line('M6 110 C16 104 26 116 36 110 C46 104 56 116 66 110', '#fff', 2, .8) + line('M70 112 C80 106 90 118 100 112 C108 108 114 112 120 110', '#fff', 2, .8))
+    svg('ship', 124, 126, shadow(62, 108, 54, 4, .12) + hull + mast + s1 + s2 + flag + wv)
+
+def snippet_serpent():
+    def seg(d, w=15):
+        return line(d, INK, w + 5) + line(d, '#4f9a7a', w) + line(d, '#8fd0a8', w * .3, .9, 'transform="translate(0 -3)"')
+    body = (seg('M16 72 C18 46 40 46 44 72') + seg('M62 72 C64 46 86 46 90 72') + seg('M104 72 C108 48 124 42 138 46', 14))
+    scales = ''.join(f'<path d="M{x} {y} q3 -4 6 0" stroke="{INK}" stroke-width="1.4" fill="none" opacity=".55"/>' for x, y in [(24, 54), (34, 54), (70, 54), (80, 54), (112, 52), (122, 48)])
+    fin = shape('M28 50 C26 38 34 32 36 24 C40 34 44 42 42 52 Z', '#e0a93b', line('M32 46 C32 38 34 34 36 30', INK, 1, .5), 2.2) + shape('M72 50 C70 38 78 32 80 24 C84 34 88 42 86 52 Z', '#e0a93b', '', 2.2)
+    head = (shape('M132 44 C134 30 150 26 158 36 C164 40 160 48 152 48 L146 52 C140 54 134 52 132 44 Z', '#4f9a7a', fillp('M136 46 C146 48 156 48 162 44 L162 54 L136 54 Z', '#000', .15), 2.8)
+            + f'<circle cx="146" cy="38" r="2.6" fill="#fff" stroke="{INK}" stroke-width="1.4"/><circle cx="146.6" cy="38.2" r="1.1" fill="{INK}"/>'
+            + line('M138 32 C134 24 138 20 142 18', INK, 2.4) + line('M158 44 L170 48 M158 46 L168 52', '#c0392b', 1.8))
+    wv = (fillp('M0 72 C10 64 22 80 34 72 C46 64 56 80 68 72 C80 64 94 80 104 72 C116 64 128 80 140 72 C152 64 160 76 172 70 C176 86 140 100 86 100 C30 100 -4 88 0 72 Z', WATER, .88)
+          + line('M0 72 C10 64 22 80 34 72 C46 64 56 80 68 72 C80 64 94 80 104 72 C116 64 128 80 140 72 C152 64 160 76 172 70', INK, 2.4)
+          + line('M10 86 C20 80 30 92 40 86 C50 80 60 92 70 86', '#fff', 2, .8) + line('M96 88 C106 82 116 94 126 88 C134 84 142 88 150 86', '#fff', 2, .8))
+    svg('serpent', 172, 102, shadow(86, 92, 70, 3, .1) + body + scales + fin + head + wv)
+
+def snippet_dragon():
+    wing = shape('M70 56 C64 34 46 14 18 6 C26 20 24 32 14 40 C28 38 36 46 34 58 C44 50 52 54 54 66 C62 58 70 62 74 74 Z', '#8c3a4a',
+                 ''.join(line(f'M70 56 C{60-i*8} {40-i*5} {40-i*9} {24-i*4} {20+i*10} {10+i*10}', '#5c1f2c', 1.6, .8) for i in range(0, 4))
+                 + line('M62 50 C50 36 40 28 28 22', '#d97a8e', 2, .6), 3)
+    tail = shape('M70 76 C48 90 28 96 8 90 C6 86 10 84 14 84 C30 84 50 76 68 62 Z', '#4f7f4a', line('M14 88 C30 90 46 84 62 72', '#8fc27a', 2, .8), 2.8)
+    spike = shape('M8 90 L0 82 L12 84 Z', '#c0392b', '', 2)
+    legs = shape('M84 80 C82 90 86 96 92 98 L100 96 C96 92 96 86 98 80 Z', '#4f7f4a', '', 2.4) + shape('M104 76 C108 88 112 92 118 92 L120 88 C116 86 116 80 114 74 Z', '#4f7f4a', '', 2.4)
+    body = shape('M66 62 C74 48 102 46 114 58 C120 68 104 84 84 84 C70 82 62 72 66 62 Z', '#5d9a55',
+                 fillp('M70 74 C84 82 104 80 114 66 L118 80 L70 86 Z', '#e8d08a', .9) + line('M76 56 C86 52 98 52 106 56', '#a4d88a', 2.4, .8)
+                 + ''.join(line(f'M{80+i*9} 76 C{82+i*9} 79 {85+i*9} 79 {87+i*9} 76', INK, 1.2, .45) for i in range(3)), 3)
+    neck = line('M108 58 C118 52 124 40 126 30', INK, 20) + line('M108 58 C118 52 124 40 126 30', '#5d9a55', 15) + line('M110 60 C120 54 126 44 128 34', '#a4d88a', 3, .7)
+    head = (shape('M120 32 C124 18 142 14 152 24 C158 30 154 38 146 38 L138 40 C132 44 124 42 120 32 Z', '#5d9a55', fillp('M126 38 C136 42 148 40 154 34 L154 46 L126 46 Z', '#000', .15), 2.8)
+            + f'<circle cx="138" cy="26" r="2.6" fill="#ffd24a" stroke="{INK}" stroke-width="1.4"/><circle cx="138.6" cy="26.2" r="1.1" fill="{INK}"/>'
+            + line('M124 22 C120 12 124 8 130 6', INK, 2.6) + line('M132 18 C130 10 134 6 138 6', INK, 2.4)
+            + f'<path d="M152 36 l8 2 l-6 3z" fill="#c0392b" stroke="{INK}" stroke-width="1.4"/>' + line('M156 40 C162 44 166 42 168 38', '#f08a3a', 2.6) + line('M158 38 C166 36 170 32 170 26', '#f08a3a', 2, .8))
+    svg('dragon', 172, 104, shadow(70, 100, 44, 3, .1) + tail + spike + wing + legs + body + neck + head)
+
+def snippet_compass():
+    def pt(cx, cy, r, ang):
+        import math
+        a = math.radians(ang); return cx + r * math.sin(a), cy - r * math.cos(a)
+    cx = cy = 80
+    star = ''
+    for ang, r, col in [(45, 38, '#d9c391'), (135, 38, '#d9c391'), (225, 38, '#d9c391'), (315, 38, '#d9c391'), (0, 70, '#c0392b'), (90, 58, '#f3e4bd'), (180, 58, '#f3e4bd'), (270, 58, '#f3e4bd')]:
+        x, y = pt(cx, cy, r, ang); xl, yl = pt(cx, cy, 9, ang - 90); xr, yr = pt(cx, cy, 9, ang + 90)
+        d = f'M{xl:.1f} {yl:.1f} C{(xl+x)/2:.1f} {(yl+y)/2:.1f} {x:.1f} {y:.1f} {x:.1f} {y:.1f} C{x:.1f} {y:.1f} {(xr+x)/2:.1f} {(yr+y)/2:.1f} {xr:.1f} {yr:.1f} Z'
+        star += shape(d, col, '', 2.2)
+    rings = (f'<circle cx="{cx}" cy="{cy}" r="46" fill="none" stroke="{INK}" stroke-width="2.4"/><circle cx="{cx}" cy="{cy}" r="50" fill="none" stroke="{INK}" stroke-width="1.2" stroke-dasharray="2 4"/>'
+             + ''.join(f'<path d="M{pt(cx,cy,46,a)[0]:.1f} {pt(cx,cy,46,a)[1]:.1f} L{pt(cx,cy,52,a)[0]:.1f} {pt(cx,cy,52,a)[1]:.1f}" stroke="{INK}" stroke-width="1.6"/>' for a in range(0, 360, 22)))
+    curls = ''.join(line(f'M{pt(cx,cy,56,a)[0]:.1f} {pt(cx,cy,56,a)[1]:.1f} C{pt(cx,cy,66,a+14)[0]:.1f} {pt(cx,cy,66,a+14)[1]:.1f} {pt(cx,cy,72,a-6)[0]:.1f} {pt(cx,cy,72,a-6)[1]:.1f} {pt(cx,cy,76,a+4)[0]:.1f} {pt(cx,cy,76,a+4)[1]:.1f}', INK, 1.6, .7) for a in (45, 135, 225, 315))
+    n = f'<text x="{cx}" y="10" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="16" fill="{INK}">N</text>'
+    svg('compass', 160, 160, rings + curls + star + f'<circle cx="{cx}" cy="{cy}" r="5" fill="{ROOF}" stroke="{INK}" stroke-width="2"/>' + n)
+
+if __name__ == '__main__':
+    os.makedirs(OUT, exist_ok=True)
+    for f in [snippet_mountain, snippet_range, snippet_hills, snippet_tree, snippet_pine, snippet_bush, snippet_rock, snippet_crag, snippet_waves,
+              snippet_house, snippet_cottage, snippet_barn, snippet_church, snippet_windmill, snippet_tower, snippet_walls, snippet_castle_svg, snippet_town,
+              snippet_ship, snippet_serpent, snippet_dragon, snippet_compass]:
+        f()
+    import json
+    json.dump(MANIFEST, open(os.path.join(os.path.dirname(__file__), '..', 'src', 'sprites.json'), 'w'), indent=1)

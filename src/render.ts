@@ -1,6 +1,6 @@
 import type { Doc, Label, Line, LineType, Sprite } from './doc';
 import { spriteById, worldSize } from './sprites';
-import { CELL } from './terrain';
+import { CELL, SEA_RGB } from './terrain';
 import type { Layers } from './types';
 
 export type Sel = { type: 'sprite'; obj: Sprite } | { type: 'line'; obj: Line } | { type: 'label'; obj: Label } | null;
@@ -19,7 +19,7 @@ export const visible = (min: number, max: number, z: number) => z >= min && z < 
 
 export const LINE_STYLE: Record<LineType, { w: number; minPx: number; color: string; edge: string | null; dash: number[]; minZoom: number }> = {
   river: { w: 9, minPx: 1.8, color: '#5aa2d6', edge: '#2f6a9c', dash: [], minZoom: 0 },
-  road: { w: 4, minPx: 1.4, color: '#8a5a2b', edge: null, dash: [2.5, 1.8], minZoom: 0.12 },
+  road: { w: 5, minPx: 1.6, color: '#8a5a2b', edge: null, dash: [2.5, 1.8], minZoom: 0.12 },
   border: { w: 3, minPx: 1.6, color: '#9b2f2f', edge: null, dash: [5, 2, 1, 2], minZoom: 0 },
 };
 
@@ -32,12 +32,50 @@ export function tracePath(ctx: CanvasRenderingContext2D, p: [number, number][]) 
   ctx.lineTo(p[p.length - 1][0], p[p.length - 1][1]);
 }
 
+/** Dense points along the same smooth curve that tracePath draws (quadratic curves through the midpoints). */
+function samplePath(p: [number, number][], steps = 14): [number, number][] {
+  const out: [number, number][] = [[p[0][0], p[0][1]]];
+  if (p.length === 2) { for (let t = 1; t <= steps; t++) out.push([p[0][0] + (p[1][0] - p[0][0]) * t / steps, p[0][1] + (p[1][1] - p[0][1]) * t / steps]); return out; }
+  let s = p[0];
+  for (let i = 1; i < p.length - 1; i++) {
+    const c = p[i], e: [number, number] = [(p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2];
+    for (let t = 1; t <= steps; t++) { const u = t / steps, a = (1 - u) * (1 - u), b = 2 * u * (1 - u), d = u * u; out.push([a * s[0] + b * c[0] + d * e[0], a * s[1] + b * c[1] + d * e[1]]); }
+    s = e;
+  }
+  out.push([p[p.length - 1][0], p[p.length - 1][1]]); return out;
+}
+
+/** Filled ribbon along a polyline whose width grows from `w0` to `w1` (rivers widen towards the mouth). */
+function ribbon(ctx: CanvasRenderingContext2D, pts: [number, number][], w0: number, w1: number, extra: number) {
+  const n = pts.length, len = [0]; for (let i = 1; i < n; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const total = len[n - 1] || 1, L: [number, number][] = [], R: [number, number][] = [];
+  for (let i = 0; i < n; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], m = Math.hypot(dx, dy) || 1;
+    const hw = (w0 + (w1 - w0) * (len[i] / total)) / 2 + extra, nx = -dy / m * hw, ny = dx / m * hw;
+    L.push([pts[i][0] + nx, pts[i][1] + ny]); R.push([pts[i][0] - nx, pts[i][1] - ny]);
+  }
+  ctx.beginPath(); ctx.moveTo(L[0][0], L[0][1]); for (const q of L) ctx.lineTo(q[0], q[1]); for (let i = n - 1; i >= 0; i--) ctx.lineTo(R[i][0], R[i][1]); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.arc(pts[n - 1][0], pts[n - 1][1], (w1 / 2 + extra), 0, Math.PI * 2); ctx.fill();   // rounded mouth
+}
+
 function drawLine(ctx: CanvasRenderingContext2D, type: LineType, pts: [number, number][], z: number) {
   const st = LINE_STYLE[type], lw = Math.max(st.w, st.minPx / z);
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  tracePath(ctx, pts);
-  if (st.edge) { ctx.setLineDash([]); ctx.strokeStyle = st.edge; ctx.lineWidth = lw + 2.5 / z; ctx.stroke(); }
-  ctx.setLineDash(st.dash.map(d => d * lw)); ctx.strokeStyle = st.color; ctx.lineWidth = lw; ctx.stroke(); ctx.setLineDash([]);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash([]);
+  if (type === 'river') {
+    const dense = samplePath(pts);
+    ctx.fillStyle = st.edge!; ribbon(ctx, dense, lw * 0.3, lw, 1.3 / z);
+    ctx.fillStyle = st.color; ribbon(ctx, dense, lw * 0.3, lw, 0);
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = Math.max(lw * 0.12, 0.8 / z); tracePath(ctx, pts); ctx.stroke();   // glint along the flow
+  } else if (type === 'road') {
+    tracePath(ctx, pts);
+    ctx.strokeStyle = '#6b4a2a'; ctx.lineWidth = lw + 2.4 / z; ctx.stroke();
+    ctx.strokeStyle = '#ecd6a0'; ctx.lineWidth = lw; ctx.stroke();
+    ctx.setLineDash([lw * 1.5, lw * 1.2]); ctx.strokeStyle = '#a8733a'; ctx.lineWidth = Math.max(lw * 0.26, 0.7 / z); ctx.stroke(); ctx.setLineDash([]);
+  } else {
+    tracePath(ctx, pts);
+    ctx.strokeStyle = 'rgba(255,244,214,0.55)'; ctx.lineWidth = lw + 3.5 / z; ctx.stroke();
+    ctx.setLineDash(st.dash.map(d => d * lw)); ctx.strokeStyle = st.color; ctx.lineWidth = lw; ctx.stroke(); ctx.setLineDash([]);
+  }
 }
 
 export function drawLabel(ctx: CanvasRenderingContext2D, l: Label) {
@@ -71,7 +109,7 @@ export function render(ctx: CanvasRenderingContext2D, doc: Doc, cam: Cam, W: num
   const { ov, showAll = false, layers = ALL_LAYERS } = opts;
   const z = cam.zoom, vis_ = (min: number, max: number) => showAll || visible(min, max, z);
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.setLineDash([]);
-  ctx.fillStyle = '#2c5f8a'; ctx.fillRect(0, 0, W * dpr, H * dpr);
+  ctx.fillStyle = `rgb(${SEA_RGB[0]},${SEA_RGB[1]},${SEA_RGB[2]})`; ctx.fillRect(0, 0, W * dpr, H * dpr);
   ctx.setTransform(z * dpr, 0, 0, z * dpr, (W / 2 - cam.x * z) * dpr, (H / 2 - cam.y * z) * dpr);
   const x0 = cam.x - W / 2 / z, y0 = cam.y - H / 2 / z, x1 = cam.x + W / 2 / z, y1 = cam.y + H / 2 / z;
   if (layers.terrain) doc.terrain.draw(ctx, { x0, y0, x1, y1 }, z * dpr * CELL, ov ? 10 : Infinity);

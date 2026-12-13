@@ -59,7 +59,7 @@ const P = (x, y) => [OX + x, OY + y];
   const r0 = await p.evaluate(() => __map.ui.radiusPx); await p.keyboard.press(']'); ok(await p.evaluate(() => __map.ui.radiusPx) > r0, '] enlarges brush'); await p.keyboard.press('[');
 
   // ---- sprites: palette, ghost, scatter ----
-  await p.keyboard.press('s'); await frame(); ok(await p.locator('[data-kind]').count() === 16, 'sprite palette with thumbnails');
+  await p.keyboard.press('s'); await frame(); ok(await p.locator('[data-kind]').count() === 22, 'sprite palette with thumbnails');
   ok(await p.locator('[data-kind=mountain] img').count() === 1, 'mountain sprite in palette');
   await p.click('[data-mode=scatter]'); ok(await p.evaluate(() => __map.ui.scatter), 'scatter mode via panel');
   await p.click('[data-kind=crag]'); await stroke([[700, 440], [780, 500]]);
@@ -156,10 +156,10 @@ const P = (x, y) => [OX + x, OY + y];
   const probe = await p.evaluate(() => {
     const house = __map.doc.sprites.find(x => x.kind === 'house'); const r = __map.renderWhole();
     const px = Math.round((house.x - r.cx) * r.z + r.c.width / 2), py = Math.round((house.y - r.cy) * r.z + r.c.height / 2);
-    const d = r.c.getContext('2d').getImageData(px, py, 1, 1).data; return { w: r.c.width, h: r.c.height, z: r.z, rgb: [d[0], d[1], d[2]], hidden: __map.cam.zoom < 1.2 };
+    const d = r.c.getContext('2d').getImageData(px, py, 1, 1).data; return { w: r.c.width, h: r.c.height, z: r.z, rgb: [d[0], d[1], d[2]], sea: __map.SEA, hidden: __map.cam.zoom < 1.2 };
   });
   ok(probe.w >= 2000 && probe.w * probe.h <= 50e6 && probe.w <= 8192, `export size ${probe.w}x${probe.h} (zoom ${probe.z.toFixed(2)})`);
-  ok(probe.hidden && !(probe.rgb[0] === 44 && probe.rgb[1] === 95 && probe.rgb[2] === 138), 'export shows object hidden at current zoom ' + probe.rgb);
+  ok(probe.hidden && !(probe.rgb[0] === probe.sea[0] && probe.rgb[1] === probe.sea[1] && probe.rgb[2] === probe.sea[2]), 'export shows object hidden at current zoom ' + probe.rgb);
 
   // ---- big brush stays responsive ----
   await p.evaluate(() => { __map.cam.zoom = 0.06; __map.cam.x = 8192; __map.cam.y = 8192; __map.ui.radiusPx = 200; });

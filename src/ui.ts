@@ -173,8 +173,9 @@ export function createUI(api: UIApi) {
         const mode = chips([{ v: 'single', label: 'Einzeln', attr: 'data-mode' }, { v: 'scatter', label: 'Streuen', attr: 'data-mode' }], v => (v === 'scatter') === ui.scatter, v => { ui.scatter = v === 'scatter'; });
         add(...section('Sprites', mode,
           ...(ui.scatter ? [slider('Streu-Größe', 6, 300, 1, () => Math.round(ui.radiusPx), v => { ui.radiusPx = v; }, v => v + ' px')] : []),
-          h('h3', { style: 'margin-top:14px' }, 'Gelände'), grid(['mountain', 'range', 'crag', 'rock', 'tree', 'pine', 'bush']),
+          h('h3', { style: 'margin-top:14px' }, 'Gelände'), grid(['mountain', 'range', 'hills', 'crag', 'rock', 'tree', 'pine', 'bush', 'waves']),
           h('h3', { style: 'margin-top:14px' }, 'Siedlungen'), grid(['town', 'castle', 'tower', 'walls', 'church', 'windmill', 'house', 'cottage', 'barn']),
+          h('h3', { style: 'margin-top:14px' }, 'Dekoration'), grid(['ship', 'serpent', 'dragon', 'compass']),
           note('Sprites erscheinen nur in ihrer Zoomstufe: Berge weit draußen, Häuser erst in der Stadt.'))); break;
       }
       case 'line': add(...section('Linien', chips(lineItems, v => ui.lineType === v, v => { ui.lineType = v; }),

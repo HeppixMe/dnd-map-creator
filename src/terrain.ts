@@ -6,8 +6,11 @@ export const CELL = 4;            // world units per cell
 export const CHUNK = 128;         // cells per chunk side
 export const CHUNK_WORLD = CELL * CHUNK;
 export const TERRAIN_NAMES = ['Meer', 'Land', 'Wald', 'Gebirge'] as const;
-export const TERRAIN_SWATCH = ['#2c5f8a', '#d0c288', '#709652', '#968c82'];
-const COLORS: number[][] = [[0, 0, 0], [208, 194, 136], [112, 150, 82], [150, 140, 130]];
+export const SEA_RGB = [95, 158, 196];
+export const TERRAIN_SWATCH = ['#5f9ec4', '#e9d9a6', '#8cb266', '#b8aa96'];
+const COLORS: number[][] = [[0, 0, 0], [233, 217, 166], [140, 178, 102], [184, 170, 150]];
+const INK_RGB = [58, 42, 29], SHALLOW_RGB = [168, 214, 232], RIPPLE_RGB = [236, 247, 252];
+const R = 7;                      // border cells a chunk needs from its neighbours (widest smoothing kernel)
 
 /** Undo record of one stroke: full copies of every touched chunk, before and after (null = chunk did not exist). */
 export type StrokeRec = Map<string, { before: Uint8Array | null; after?: Uint8Array | null }>;
@@ -66,7 +69,7 @@ export class Terrain {
         for (let i = row + la; i <= row + lb; i++) if (ch.data[i] !== cls) { ch.data[i] = cls; changed = true; }
         if (!changed) continue;
         ch.dirty = true;
-        if (la <= 1 || lb >= CHUNK - 2 || ly <= 1 || ly >= CHUNK - 2) this.touch(cx, cy, false);
+        if (la < R || lb >= CHUNK - R || ly < R || ly >= CHUNK - R) this.touch(cx, cy, false);
       }
     }
   }
@@ -85,46 +88,66 @@ export class Terrain {
     }
   }
 
-  /** (CHUNK+4)^2 grid: this chunk plus a 2-cell border taken from the neighbours. */
+  /** (CHUNK+2R)^2 grid: this chunk plus an R-cell border taken from the neighbours. */
   private padGrid(cx: number, cy: number) {
-    const P = CHUNK + 4, pad = new Uint8Array(P * P), ref: (Chunk | undefined)[] = [];
+    const P = CHUNK + 2 * R, pad = new Uint8Array(P * P), ref: (Chunk | undefined)[] = [];
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) ref.push(this.chunks.get(Terrain.key(cx + dx, cy + dy)));
     for (let y = 0; y < P; y++) {
-      const gy = y - 2, ry = gy < 0 ? 0 : gy >= CHUNK ? 2 : 1, ly = gy < 0 ? gy + CHUNK : gy >= CHUNK ? gy - CHUNK : gy;
-      const L = ref[ry * 3], M = ref[ry * 3 + 1], R = ref[ry * 3 + 2], o = y * P, r = ly * CHUNK;
-      if (L) { pad[o] = L.data[r + CHUNK - 2]; pad[o + 1] = L.data[r + CHUNK - 1]; }
-      if (M) pad.set(M.data.subarray(r, r + CHUNK), o + 2);
-      if (R) { pad[o + CHUNK + 2] = R.data[r]; pad[o + CHUNK + 3] = R.data[r + 1]; }
+      const gy = y - R, ry = gy < 0 ? 0 : gy >= CHUNK ? 2 : 1, ly = gy < 0 ? gy + CHUNK : gy >= CHUNK ? gy - CHUNK : gy;
+      const Lc = ref[ry * 3], M = ref[ry * 3 + 1], Rc = ref[ry * 3 + 2], o = y * P, r = ly * CHUNK;
+      if (Lc) for (let i = 0; i < R; i++) pad[o + i] = Lc.data[r + CHUNK - R + i];
+      if (M) pad.set(M.data.subarray(r, r + CHUNK), o + R);
+      if (Rc) for (let i = 0; i < R; i++) pad[o + R + CHUNK + i] = Rc.data[r + i];
     }
     return pad;
   }
 
   private redraw(cx: number, cy: number, ch: Chunk, S: number) {
     const N = CHUNK * S; ch.canvas.width = ch.canvas.height = N; ch.s = S; ch.dirty = false;
-    const ctx = ch.canvas.getContext('2d')!, P = CHUNK + 4, pad = this.padGrid(cx, cy);
+    const ctx = ch.canvas.getContext('2d')!, P = CHUNK + 2 * R, pad = this.padGrid(cx, cy);
     if (!pad.some(v => v)) return;                       // nothing but sea around here
-    // blurred class indicator fields ([1 2 1] twice, separable) so coasts lose their cell staircase
+    // tight class fields ([1 2 1] twice): crisp coast with no cell staircase
     const f: Float32Array[] = [], tmp = new Float32Array(P * P);
     for (let c = 1; c <= 3; c++) {
       const out = new Float32Array(P * P); f[c] = out;
-      for (let y = 0; y < P; y++) for (let x = 1; x < P - 1; x++) {
-        const i = y * P + x; tmp[i] = ((pad[i - 1] === c ? 1 : 0) + (pad[i] === c ? 2 : 0) + (pad[i + 1] === c ? 1 : 0)) / 4;
-      }
+      for (let y = 0; y < P; y++) for (let x = 1; x < P - 1; x++) { const i = y * P + x; tmp[i] = ((pad[i - 1] === c ? 1 : 0) + (pad[i] === c ? 2 : 0) + (pad[i + 1] === c ? 1 : 0)) / 4; }
       for (let y = 1; y < P - 1; y++) for (let x = 1; x < P - 1; x++) { const i = y * P + x; out[i] = (tmp[i - P] + 2 * tmp[i] + tmp[i + P]) / 4; }
     }
+    // wide land field (box blur, radius 3, two passes): drives the soft shallows and the ripple lines along the coast
+    let wide = new Float32Array(P * P); for (let i = 0; i < pad.length; i++) wide[i] = pad[i] ? 1 : 0;
+    for (let pass = 0; pass < 2; pass++) {
+      const hz = new Float32Array(P * P), vt = new Float32Array(P * P);
+      for (let y = 0; y < P; y++) for (let x = 0; x < P; x++) { let a = 0; for (let k = -3; k <= 3; k++) { const xx = x + k; if (xx >= 0 && xx < P) a += wide[y * P + xx]; } hz[y * P + x] = a / 7; }
+      for (let y = 0; y < P; y++) for (let x = 0; x < P; x++) { let a = 0; for (let k = -3; k <= 3; k++) { const yy = y + k; if (yy >= 0 && yy < P) a += hz[yy * P + x]; } vt[y * P + x] = a / 7; }
+      wide = vt;
+    }
     const img = ctx.createImageData(N, N), d = img.data, f1 = f[1], f2 = f[2], f3 = f[3];
+    const ink = S === 1 ? 0.2 : S === 2 ? 0.14 : 0.11, rip = S === 1 ? 1.9 : S === 2 ? 1.35 : 1;      // thicker lines when sampled coarsely
     for (let oy = 0; oy < N; oy++) {
       const fy = (oy + 0.5) / S - 0.5, y0 = Math.floor(fy), ty = fy - y0;
       for (let ox = 0; ox < N; ox++) {
-        const fx = (ox + 0.5) / S - 0.5, x0 = Math.floor(fx), tx = fx - x0, i = (y0 + 2) * P + (x0 + 2);
+        const fx = (ox + 0.5) / S - 0.5, x0 = Math.floor(fx), tx = fx - x0, i = (y0 + R) * P + (x0 + R);
         const k00 = (1 - tx) * (1 - ty), k10 = tx * (1 - ty), k01 = (1 - tx) * ty, k11 = tx * ty;
+        const wl = wide[i] * k00 + wide[i + 1] * k10 + wide[i + P] * k01 + wide[i + P + 1] * k11;
+        if (wl < 0.015) continue;
         const w1 = f1[i] * k00 + f1[i + 1] * k10 + f1[i + P] * k01 + f1[i + P + 1] * k11;
         const w2 = f2[i] * k00 + f2[i + 1] * k10 + f2[i + P] * k01 + f2[i + P + 1] * k11;
         const w3 = f3[i] * k00 + f3[i + 1] * k10 + f3[i + P] * k01 + f3[i + P + 1] * k11;
-        const land = w1 + w2 + w3; if (land <= 0.4) continue;
-        const a = smooth(0.4, 0.6, land), o = (oy * N + ox) * 4, rim = 0.72 + 0.28 * smooth(0.5, 0.95, land);
-        for (let c = 0; c < 3; c++) d[o + c] = ((w1 * COLORS[1][c] + w2 * COLORS[2][c] + w3 * COLORS[3][c]) / land) * rim;
-        d[o + 3] = a * 255;
+        const land = w1 + w2 + w3, o = (oy * N + ox) * 4, edge = 1 - smooth(0, ink, Math.abs(land - 0.5));   // ink coastline band
+        let r: number, g: number, bl: number, al: number;
+        if (land > 0.4) {
+          const sum = w1 + w2 + w3, rim = 0.9 + 0.1 * smooth(0.5, 0.95, land);
+          r = (w1 * COLORS[1][0] + w2 * COLORS[2][0] + w3 * COLORS[3][0]) / sum * rim; g = (w1 * COLORS[1][1] + w2 * COLORS[2][1] + w3 * COLORS[3][1]) / sum * rim;
+          bl = (w1 * COLORS[1][2] + w2 * COLORS[2][2] + w3 * COLORS[3][2]) / sum * rim; al = smooth(0.4, 0.6, land);
+        } else {
+          // shallows: a soft lighter band, plus thin wavy ripple lines that follow the coast
+          r = SHALLOW_RGB[0]; g = SHALLOW_RGB[1]; bl = SHALLOW_RGB[2]; al = 0.55 * smooth(0.04, 0.34, wl);
+          let ripple = 0;
+          for (const [lv, wd, st] of [[0.27, 0.028, 0.95], [0.115, 0.017, 0.75], [0.045, 0.011, 0.55]]) ripple = Math.max(ripple, st * (1 - smooth(0, wd * rip, Math.abs(wl - lv))));
+          if (ripple > 0) { r += (RIPPLE_RGB[0] - r) * ripple; g += (RIPPLE_RGB[1] - g) * ripple; bl += (RIPPLE_RGB[2] - bl) * ripple; al = Math.max(al, ripple * 0.9); }
+        }
+        if (edge > 0) { r += (INK_RGB[0] - r) * edge; g += (INK_RGB[1] - g) * edge; bl += (INK_RGB[2] - bl) * edge; al = Math.max(al, edge * 0.95); }
+        d[o] = r; d[o + 1] = g; d[o + 2] = bl; d[o + 3] = al * 255;
       }
     }
     ctx.putImageData(img, 0, 0);

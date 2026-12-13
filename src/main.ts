@@ -2,7 +2,7 @@ import { Doc, type Label, type Line, type ObjSnap } from './doc';
 import { History, type Entry } from './history';
 import { render, labelHalfSize, selBox, handlePositions, LINE_STYLE, visible, type Cam, type Sel } from './render';
 import { SPRITES, spriteById, worldSize } from './sprites';
-import { recBytes, type StrokeRec } from './terrain';
+import { recBytes, SEA_RGB, type StrokeRec } from './terrain';
 import { LABEL_LEVELS, type Tool, type UIState } from './types';
 import { createUI, toast } from './ui';
 
@@ -409,7 +409,7 @@ uiApi.showIntro(wrap);
 requestAnimationFrame(frame);
 
 (window as any).__map = {
-  doc, cam, ui, history, view, setTool, undo, redo, flush, renderWhole, SPRITES,
+  doc, cam, ui, history, view, setTool, undo, redo, flush, renderWhole, SPRITES, SEA: SEA_RGB,
   /** screen (client) positions of the rotate and scale handles of the selection, for tests */
   handles() {
     const b = selBox(ctx, ui.sel); if (!b) return null;

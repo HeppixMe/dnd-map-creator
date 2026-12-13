@@ -41,8 +41,8 @@ npm run test:e2e           # Terminal 2: über 60 Prüfungen im Browser
 
 ## Assets
 
-Sprites: Kenney, *RTS Pack: Medieval* (CC0), dazu eigene Berg-Sprites (`tools/make_mountains.py`). Lizenzen und Prüfdaten in [ASSETS.md](ASSETS.md).
-Eigene Sprites ergänzt man in `src/sprites.ts` (Bild in `public/sprites/`, Eintrag mit Größe und Zoombereich).
+Sprites: 22 eigene Vektorgrafiken (SVG, CC0) im einheitlichen Tusche-/Aquarell-Stil, erzeugt von `tools/make_sprites.py`. Kein Fremd-Asset im Repository, Details in [ASSETS.md](ASSETS.md).
+Eigene Sprites ergänzt man im Generator `tools/make_sprites.py` (schreibt SVG und `src/sprites.json`) und in `src/sprites.ts` (Zoombereich).
 
 ## Grenzen
 

@@ -5,46 +5,27 @@ CC0 bevorzugt, CC-BY mit Namensnennung. Kein NC, kein ND, nichts ohne klare Lize
 
 ## Im Repository
 
-Eigene Arbeit: `public/sprites/mountain.png` und `public/sprites/range.png` (Berg, Gebirgskette). Sie sind im Stil
-und in der Palette der Kenney-Sprites gezeichnet, weil das Paket keine Berge enthält. Erzeugt mit
-`tools/make_mountains.py`, freigegeben unter CC0 (wie der Rest des Projekts unter MIT nutzbar).
+**Es steckt kein Fremd-Asset im Repository.** Alle 22 Sprites in `public/sprites/*.svg` sind eigene Arbeit:
+Vektorgrafiken, die `tools/make_sprites.py` im selben Tuschezeichnungs-/Aquarell-Stil erzeugt (Berg, Gebirgskette,
+Hügel, Fels, Laub- und Nadelbaum, Busch, Stadt, Burg, Turm, Mauer, Kirche, Mühle, Haus, Kate, Scheune, Schiff,
+Seeschlange, Drache, Kompassrose, Wellen). Neu erzeugen: `python3 -I tools/make_sprites.py`.
 
-| Paket | Autor | URL | Lizenz | Prüfdatum |
-|---|---|---|---|---|
-| RTS Pack: Medieval | Kenney Vleugels (Kenney.nl) | https://kenney.nl/assets/medieval-rts | CC0 1.0 | 2026-12-13 |
+| Werk | Autor | Lizenz | Stand |
+|---|---|---|---|
+| Sprites in `public/sprites/` und Generator `tools/make_sprites.py` | Projekt-Autoren | CC0 1.0 (zusätzlich wie der Code unter MIT nutzbar) | 2026-12-13 |
 
-Geprüft an zwei Stellen: auf der Originalseite ("CC0 License") und in der mitgelieferten
-`License.txt` des heruntergeladenen Archivs (Kopie: `public/licenses/kenney-medieval-rts-License.txt`).
-Die Lizenz verlangt keine Namensnennung, Kenney wird trotzdem genannt.
+Auch das Terrain (Küstenlinie, Flachwasser, Wellenlinien) und die Linienstile werden im Code gezeichnet.
 
-Verwendete Dateien (aus `PNG/Retina`, auf die sichtbare Fläche zugeschnitten, sonst unverändert),
-abgelegt in `public/sprites/`:
+## Früher verwendet, entfernt
 
-| Sprite | Originaldatei |
-|---|---|
-| tree | Environment/medievalEnvironment_01.png |
-| pine | Environment/medievalEnvironment_03.png |
-| bush | Environment/medievalEnvironment_12.png |
-| rock | Environment/medievalEnvironment_09.png |
-| crag | Environment/medievalEnvironment_11.png |
-| house | Structure/medievalStructure_17.png |
-| cottage | Structure/medievalStructure_18.png |
-| barn | Structure/medievalStructure_09.png |
-| church | Structure/medievalStructure_04.png |
-| windmill | Structure/medievalStructure_14.png |
-| tower | Structure/medievalStructure_05.png |
-| castle | Structure/medievalStructure_06.png |
-| walls | Structure/medievalStructure_02.png |
-| town | Structure/medievalStructure_20.png |
-
-Hinweis: Die Dateinummern im Ordner Retina/Environment sind gegenüber "Default size" um eins
-verschoben. Die Tabelle nennt die Nummern aus dem Retina-Ordner.
+Kenney, *RTS Pack: Medieval* (CC0, https://kenney.nl/assets/medieval-rts) war in einer früheren Version enthalten
+und wurde durch die eigenen Sprites ersetzt. Weder die Bilder noch die Lizenzkopie liegen noch im Repository.
 
 ## Geprüft, nicht verwendet
 
 | Paket | Lizenz | Grund |
 |---|---|---|
-| Kenney, Map Pack (https://kenney.nl/assets/map-pack) | CC0 (Archiv und Seite geprüft, 2026-12-13) | Brettspiel-Stil mit Figuren und Pfadkacheln, passt nicht zu Medieval RTS |
+| Kenney, Map Pack (https://kenney.nl/assets/map-pack) | CC0 (Archiv und Seite geprüft, 2026-12-13) | Brettspiel-Stil mit Figuren und Pfadkacheln |
 | Kenney, Tiny Town (https://kenney.nl/assets/tiny-town) | CC0 (Archiv und Seite geprüft, 2026-12-13) | 16x16-Pixelart, anderer Stil |
 | Hexed Press, Fantasy Hex Map Icon Pack 2 | keine Lizenzangabe auf der Seite | ausgeschlossen |
 | MonkeyBlood Design (Narrasil, Havenland, Myrklund) | laut Suchergebnis nur persönlicher Gebrauch | ausgeschlossen |
@@ -54,6 +35,7 @@ verschoben. Die Tabelle nennt die Nummern aus dem Retina-Ordner.
 - OpenGameArt, Cartography Pack: Seite lieferte HTTP 403, Lizenz nicht gelesen.
 - K. M. Alexander, Fantasy Map Brushes: Seite nennt CC0, Einzelseiten der Sets nicht geprüft.
 
-## Lücken
+## Fremde Assets ergänzen
 
-Flussmarken, Hügel und Wüsten-/Schneesymbole fehlen. Weitere Sprites bitte nur nach Lizenzprüfung ergänzen.
+Nur nach Prüfung der Lizenz auf der Originalseite. Paket, Autor, URL, Lizenz und Prüfdatum hier eintragen,
+bei CC-BY die Namensnennung ergänzen.

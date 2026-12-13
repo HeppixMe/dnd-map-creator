@@ -1,36 +1,29 @@
-// Sprite registry. Placeholders are drawn procedurally so the repo ships no third-party art yet.
-// To use real art, call registerImage(kind, url) after loading a CC0/CC-BY pack listed in ASSETS.md.
+// Sprite registry. Art: Kenney "RTS Pack: Medieval" (CC0), see ASSETS.md.
+// Images are tightly cropped from the Retina PNGs; w/h are the source pixel size,
+// `k` converts source pixels to world units, minZoom/maxZoom is the visible zoom range.
 export interface SpriteKind {
-  id: string; label: string;
-  size: number;                 // base size in world units
-  minZoom: number; maxZoom: number; // visible zoom range (screen px per world unit)
-  img: CanvasImageSource;
+  id: string; label: string; w: number; h: number; k: number;
+  minZoom: number; maxZoom: number; img: HTMLImageElement;
 }
-
-function make(draw: (c: CanvasRenderingContext2D) => void): HTMLCanvasElement {
-  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
-  const c = cv.getContext('2d')!; c.lineJoin = 'round'; c.lineWidth = 4; c.strokeStyle = '#3b2b1a';
-  draw(c); return cv;
-}
-const tri = (c: CanvasRenderingContext2D, pts: number[][], fill: string) => {
-  c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath();
-  c.fillStyle = fill; c.fill(); c.stroke();
+const def = (id: string, label: string, w: number, h: number, k: number, minZoom: number, maxZoom: number): SpriteKind => {
+  const img = new Image(); img.src = `${import.meta.env.BASE_URL}sprites/${id}.png`;
+  return { id, label, w, h, k, minZoom, maxZoom, img };
 };
-
 export const SPRITES: SpriteKind[] = [
-  { id: 'mountain', label: 'Berg', size: 96, minZoom: 0, maxZoom: 1.2,
-    img: make(c => { tri(c, [[10, 112], [50, 20], [90, 112]], '#9a8f84'); tri(c, [[60, 112], [92, 48], [122, 112]], '#7f756b'); tri(c, [[40, 48], [50, 20], [60, 48], [50, 40]], '#fff'); }) },
-  { id: 'tree', label: 'Baum', size: 40, minZoom: 0.5, maxZoom: 99,
-    img: make(c => { c.fillStyle = '#5b3d22'; c.fillRect(58, 84, 12, 34); tri(c, [[64, 8], [20, 92], [108, 92]], '#3f7d3a'); }) },
-  { id: 'house', label: 'Haus', size: 36, minZoom: 1.5, maxZoom: 99,
-    img: make(c => { c.fillStyle = '#d8c39a'; c.fillRect(20, 60, 88, 52); c.strokeRect(20, 60, 88, 52); tri(c, [[10, 62], [64, 14], [118, 62]], '#a8472f'); }) },
-  { id: 'castle', label: 'Burg', size: 90, minZoom: 0, maxZoom: 99,
-    img: make(c => { c.fillStyle = '#b9b2a4'; c.fillRect(16, 48, 96, 68); c.strokeRect(16, 48, 96, 68); for (let i = 0; i < 4; i++) { c.fillRect(16 + i * 26, 34, 18, 14); c.strokeRect(16 + i * 26, 34, 18, 14); } c.fillStyle = '#4a3a28'; c.fillRect(52, 82, 24, 34); }) },
-  { id: 'city', label: 'Stadt', size: 110, minZoom: 0, maxZoom: 1.5,
-    img: make(c => { c.fillStyle = '#d8c39a'; for (const [x, y, w, h] of [[14, 70, 36, 44], [48, 50, 36, 64], [82, 76, 32, 38]]) { c.fillRect(x, y, w, h); c.strokeRect(x, y, w, h); } tri(c, [[44, 50], [66, 18], [88, 50]], '#a8472f'); }) },
+  def('crag', 'Felsmassiv', 76, 70, 1.3, 0, 2),
+  def('rock', 'Fels', 76, 70, 0.4, 0.8, 99),
+  def('tree', 'Laubbaum', 38, 92, 0.5, 0.4, 99),
+  def('pine', 'Nadelbaum', 53, 96, 0.5, 0.4, 99),
+  def('bush', 'Busch', 40, 46, 0.5, 1.2, 99),
+  def('town', 'Dorf (Symbol)', 104, 96, 1.2, 0, 1.2),
+  def('castle', 'Burg', 120, 76, 1.0, 0, 99),
+  def('tower', 'Turm', 88, 84, 0.5, 0.5, 99),
+  def('walls', 'Stadtmauer', 120, 76, 0.5, 0.8, 99),
+  def('church', 'Kirche', 88, 72, 0.5, 1.0, 99),
+  def('windmill', 'Windmühle', 125, 125, 0.35, 0.8, 99),
+  def('house', 'Haus', 88, 120, 0.4, 1.2, 99),
+  def('cottage', 'Kate', 88, 96, 0.4, 1.2, 99),
+  def('barn', 'Scheune', 112, 120, 0.4, 1.2, 99),
 ];
 export const spriteById = (id: string) => SPRITES.find(s => s.id === id)!;
-
-export async function registerImage(id: string, url: string) {
-  const img = new Image(); img.src = url; await img.decode(); spriteById(id).img = img;
-}
+export const worldSize = (k: SpriteKind, scale: number) => ({ w: k.w * k.k * scale, h: k.h * k.k * scale });

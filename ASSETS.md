@@ -3,32 +3,54 @@
 Regel: nur Assets, die Weitergabe in einem öffentlichen Open-Source-Repository erlauben.
 CC0 bevorzugt, CC-BY mit Namensnennung. Kein NC, kein ND, nichts ohne klare Lizenz.
 
-## Aktuell im Repository
+## Im Repository
 
-Keine Fremd-Assets. Die Platzhalter-Sprites (Berg, Baum, Haus, Burg, Stadt) werden in
-`src/sprites.ts` per Canvas-Code gezeichnet und stehen unter der MIT-Lizenz des Projekts.
+| Paket | Autor | URL | Lizenz | Prüfdatum |
+|---|---|---|---|---|
+| RTS Pack: Medieval | Kenney Vleugels (Kenney.nl) | https://kenney.nl/assets/medieval-rts | CC0 1.0 | 2026-12-13 |
 
-## Geplant (noch nicht eingebunden)
+Geprüft an zwei Stellen: auf der Originalseite ("CC0 License") und in der mitgelieferten
+`License.txt` des heruntergeladenen Archivs (Kopie: `public/licenses/kenney-medieval-rts-License.txt`).
+Die Lizenz verlangt keine Namensnennung, Kenney wird trotzdem genannt.
 
-Wahl: **ein** Stil, nämlich Kenney, damit alles zusammenpasst. Primär *Map Pack*.
-Die Archive sind noch nicht im Repository, weil der automatische Download in dieser
-Umgebung blockiert war. Aufnahme erst nach manueller Sichtprüfung des Stils.
+Verwendete Dateien (aus `PNG/Retina`, auf die sichtbare Fläche zugeschnitten, sonst unverändert),
+abgelegt in `public/sprites/`:
 
-| Paket | Autor | URL | Lizenz (laut Originalseite) | Prüfdatum | Status |
-|---|---|---|---|---|---|
-| Map Pack (180 Assets) | Kenney | https://kenney.nl/assets/map-pack | CC0 | 2026-12-13 | Lizenz geprüft, Inhalt/Stil nicht gesichtet, nicht eingebunden |
-| Medieval RTS (120 Assets) | Kenney | https://kenney.nl/assets/medieval-rts | CC0 | 2026-12-13 | Lizenz geprüft, optional für Stadtansicht, nicht eingebunden |
-| Tiny Town (130 Assets, 16x16 Pixel) | Kenney | https://kenney.nl/assets/tiny-town | CC0 | 2026-12-13 | Lizenz geprüft, Pixelstil, passt vermutlich nicht, nicht eingebunden |
-
-## Geprüft und ausgeschlossen
-
-| Paket | Grund |
+| Sprite | Originaldatei |
 |---|---|
-| Hexed Press, Fantasy Hex Map Icon Pack 2 | Keine Lizenzangabe auf der Seite (2026-12-13) |
-| MonkeyBlood Design (Narrasil, Havenland, Myrklund) | Laut Suchergebnis nur persönlicher Gebrauch |
+| tree | Environment/medievalEnvironment_01.png |
+| pine | Environment/medievalEnvironment_03.png |
+| bush | Environment/medievalEnvironment_12.png |
+| rock | Environment/medievalEnvironment_09.png |
+| crag | Environment/medievalEnvironment_11.png |
+| house | Structure/medievalStructure_17.png |
+| cottage | Structure/medievalStructure_18.png |
+| barn | Structure/medievalStructure_09.png |
+| church | Structure/medievalStructure_04.png |
+| windmill | Structure/medievalStructure_14.png |
+| tower | Structure/medievalStructure_05.png |
+| castle | Structure/medievalStructure_06.png |
+| walls | Structure/medievalStructure_02.png |
+| town | Structure/medievalStructure_20.png |
+
+Hinweis: Die Dateinummern im Ordner Retina/Environment sind gegenüber "Default size" um eins
+verschoben. Die Tabelle nennt die Nummern aus dem Retina-Ordner.
+
+## Geprüft, nicht verwendet
+
+| Paket | Lizenz | Grund |
+|---|---|---|
+| Kenney, Map Pack (https://kenney.nl/assets/map-pack) | CC0 (Archiv und Seite geprüft, 2026-12-13) | Brettspiel-Stil mit Figuren und Pfadkacheln, passt nicht zu Medieval RTS |
+| Kenney, Tiny Town (https://kenney.nl/assets/tiny-town) | CC0 (Archiv und Seite geprüft, 2026-12-13) | 16x16-Pixelart, anderer Stil |
+| Hexed Press, Fantasy Hex Map Icon Pack 2 | keine Lizenzangabe auf der Seite | ausgeschlossen |
+| MonkeyBlood Design (Narrasil, Havenland, Myrklund) | laut Suchergebnis nur persönlicher Gebrauch | ausgeschlossen |
 
 ## Ungeprüft
 
 - OpenGameArt, Cartography Pack: Seite lieferte HTTP 403, Lizenz nicht gelesen.
-- K. M. Alexander, Fantasy Map Brushes (https://kmalexander.com/free-stuff/fantasy-map-brushes/):
-  Seite nennt CC0, Einzelseiten der Sets nicht geprüft. Es sind Photoshop-Brushes, Stilmix.
+- K. M. Alexander, Fantasy Map Brushes: Seite nennt CC0, Einzelseiten der Sets nicht geprüft.
+
+## Lücken
+
+Medieval RTS enthält keine Berg-Symbole. Als Gebirge dienen vorerst Felsmassive. Für
+echte Bergsymbole oder Flussmarken wäre ein weiteres CC0-Paket im selben flachen Stil nötig.

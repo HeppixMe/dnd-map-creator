@@ -1,5 +1,5 @@
 import { Terrain } from './terrain';
-import { SPRITES, spriteById } from './sprites';
+import { SPRITES, spriteById, worldSize } from './sprites';
 
 interface Placed { id: number; kind: string; x: number; y: number; rot: number; scale: number }
 type Tool = 'pan' | 'brush' | 'sprite' | 'scatter' | 'select';
@@ -14,7 +14,7 @@ const ZOOM_MIN = 0.03, ZOOM_MAX = 12;
 const terrain = new Terrain();
 const sprites: Placed[] = [];
 let nextId = 1;
-const ui = { tool: 'brush' as Tool, terrain: 1, radiusPx: 40, kind: 'tree', selected: null as Placed | null };
+const ui = { tool: 'brush' as Tool, terrain: 1, radiusPx: 40, kind: 'pine', selected: null as Placed | null };
 
 // ---------- toolbar ----------
 function button(label: string, onClick: () => void, tool?: Tool) {
@@ -69,8 +69,8 @@ function hit(wx: number, wy: number) {
   for (let i = sprites.length - 1; i >= 0; i--) {
     const s = sprites[i], k = spriteById(s.kind);
     if (!visible(k, cam.zoom)) continue;
-    const r = k.size * s.scale / 2;
-    if ((s.x - wx) ** 2 + (s.y - wy) ** 2 <= r * r) return s;
+    const { w, h } = worldSize(k, s.scale);
+    if (Math.abs(s.x - wx) <= w / 2 && Math.abs(s.y - wy) <= h / 2) return s;
   }
   return null;
 }
@@ -129,13 +129,13 @@ function frame() {
   const tl = toWorld(0, 0), br = toWorld(innerWidth, innerHeight);
   terrain.draw(ctx, { x0: tl.x, y0: tl.y, x1: br.x, y1: br.y });
 
-  const vis = sprites.filter(s => { const k = spriteById(s.kind); return visible(k, z) && s.x > tl.x - k.size && s.x < br.x + k.size && s.y > tl.y - k.size && s.y < br.y + k.size; });
+  const vis = sprites.filter(s => { const k = spriteById(s.kind); return visible(k, z) && s.x > tl.x - k.w * k.k * 2 && s.x < br.x + k.w * k.k * 2 && s.y > tl.y - k.h * k.k * 2 && s.y < br.y + k.h * k.k * 2; });
   vis.sort((a, b) => a.y - b.y);
   for (const s of vis) {
-    const k = spriteById(s.kind), sz = k.size * s.scale;
+    const k = spriteById(s.kind), { w, h } = worldSize(k, s.scale);
     ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot);
-    ctx.drawImage(k.img, -sz / 2, -sz / 2, sz, sz);
-    if (s === ui.selected) { ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 3 / z; ctx.strokeRect(-sz / 2, -sz / 2, sz, sz); }
+    ctx.drawImage(k.img, -w / 2, -h / 2, w, h);
+    if (s === ui.selected) { ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 3 / z; ctx.strokeRect(-w / 2, -h / 2, w, h); }
     ctx.restore();
   }
   hud.textContent = `${levelName(z)} · Zoom ${z.toFixed(3)} · ${sprites.length} Objekte · Leertaste/Mitteltaste: verschieben, Mausrad: zoomen, Q/E drehen, +/- skalieren, Entf löschen`;

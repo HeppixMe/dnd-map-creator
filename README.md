@@ -36,7 +36,7 @@ Weitere Kürzel: Strg+Z / Strg+Y (Rückgängig/Wiederholen), Strg+D (duplizieren
 ```bash
 npm run dev                # Terminal 1
 npm i --no-save playwright # einmalig, falls nicht vorhanden
-npm run test:e2e           # Terminal 2: ca. 90 Prüfungen im Browser
+npm run test:e2e           # Terminal 2: über 60 Prüfungen im Browser
 ```
 
 ## Assets

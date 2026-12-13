@@ -297,7 +297,7 @@ const P = (x, y) => [OX + x, OY + y];
     const st = await S(); ok(st.s > 25 && st.l >= 2 && st.t >= 3 && st.land > 5000, `template ${t}: ${st.s} sprites, ${st.l} lines, ${st.t} labels`);
     await p.evaluate(() => { __map.ui.lod = true; }); await p.waitForTimeout(500); await p.screenshot({ path: path.join(OUT, `tpl-${t}.png`) });
   }
-  ok(await p.evaluate(() => { const ks = new Set(__map.doc.sprites.map(s => s.kind)); return ['castle', 'bridge', 'lighthouse', 'tent'].every(k => ks.has(k)); }), 'harbour template uses the new sprites');
+  ok(await p.evaluate(() => { const ks = new Set(__map.doc.sprites.map(s => s.kind)); return ['bridge', 'lighthouse', 'tent', 'steg'].every(k => ks.has(k)) && (ks.has('festung') || ks.has('castle')) && __map.doc.lines.some(l => l.type === 'district'); }), 'harbour template: generated harbour town with piers, fortress, bridge, lighthouse');
   await p.click('[data-template=archipel]').catch(() => {}); // dialog is closed: no-op
 
   // ---- export: overlapping labels are moved, never dropped ----

@@ -1,6 +1,7 @@
 // Starter maps, built in code with a fixed seed so they are identical every time.
 import type { Doc } from './doc';
 import { vierKoenigreiche } from './kingdoms';
+import { generateCity, type CityOpts } from './citygen';
 
 export interface Template { id: string; name: string; desc: string; build(doc: Doc): void }
 const C = 8192;                                   // map centre in world units
@@ -24,6 +25,14 @@ const label = (doc: Doc, text: string, x: number, y: number, level: 'kontinent' 
   doc.labels.push({ id: doc.id(), text, x, y, size: size ?? lv.size, rot, minZoom: lv.minZoom, maxZoom: lv.maxZoom });
 };
 
+// A generated settlement: draws a district area and lets the city generator fill it (streets, houses, walls, name).
+function city(doc: Doc, kind: CityOpts['kind'], culture: CityOpts['culture'], x: number, y: number, r: number, seed: number, name: string, wall = kind !== 'dorf') {
+  const rnd = rng(seed * 31 + 1);
+  const pts = Array.from({ length: 14 }, (_, i): [number, number] => { const a = i / 14 * Math.PI * 2, rr = r * (0.88 + 0.12 * Math.sin(i * 2.3 + seed) + (rnd() - 0.5) * 0.1); return [x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.9]; });
+  const d = { id: doc.id(), type: 'district', pts, closed: true }; doc.lines.push(d);
+  generateCity(doc, d, { kind, culture, density: kind === 'dorf' ? 1 : 1.1, wall, seed, name, replace: true });
+}
+
 function insel(doc: Doc) {
   const rnd = rng(7), cx = C, cy = C;
   blob(doc, cx, cy, 1200, 760, 1, 40, rnd, 220, 480);
@@ -32,20 +41,22 @@ function insel(doc: Doc) {
   scatterIn(doc, ['mountain'], cx + 700, cy - 300, 330, 190, 26, rnd, .6, 1.1);
   scatterIn(doc, ['pine', 'tree', 'pine'], cx - 600, cy - 200, 360, 250, 44, rnd);
   scatterIn(doc, ['hills'], cx, cy + 330, 450, 120, 8, rnd);
-  add(doc, 'castle', cx + 100, cy + 40); add(doc, 'tower', cx + 230, cy - 40);
-  add(doc, 'town', cx - 150, cy + 200); add(doc, 'town', cx + 450, cy + 260);
-  for (const [x, y] of [[-120, 170], [-180, 215], [-100, 230], [-160, 150]]) add(doc, ['house', 'cottage', 'barn'][Math.floor(rnd() * 3)], cx + x, cy + y);
-  add(doc, 'church', cx - 60, cy + 190); add(doc, 'windmill', cx - 240, cy + 250);
+  scatterIn(doc, ['pine', 'pine', 'tree', 'pine'], cx + 150, cy + 420, 800, 220, 110, rnd, .7, 1.2);      // dense firs along the south coast
+  scatterIn(doc, ['pine', 'tree', 'pine'], cx - 800, cy + 150, 320, 300, 70, rnd, .7, 1.2);
+  scatterIn(doc, ['pine', 'pine'], cx + 300, cy - 420, 520, 200, 60, rnd, .7, 1.2);
+  scatterIn(doc, ['bush', 'rock'], cx, cy, 900, 520, 40, rnd, .7, 1.1);
+  add(doc, 'windmill', cx - 330, cy + 330);
   add(doc, 'ship', cx - 1500, cy - 400, 1.2); add(doc, 'serpent', cx + 1650, cy + 500, 1.2); add(doc, 'dragon', cx + 650, cy - 560, 1.2); add(doc, 'compass', cx + 1700, cy - 800, 1.1);
   add(doc, 'waves', cx - 1350, cy + 300); add(doc, 'waves', cx - 1500, cy + 450); add(doc, 'waves', cx + 1400, cy - 300); add(doc, 'crag', cx + 900, cy + 40);
   line(doc, 'river', [[cx + 650, cy - 280], [cx + 520, cy - 80], [cx + 380, cy + 40], [cx + 300, cy + 220], [cx + 200, cy + 420], [cx + 120, cy + 560]]);
   line(doc, 'road', [[cx - 150, cy + 200], [cx - 40, cy + 120], [cx + 100, cy + 70], [cx + 300, cy + 130], [cx + 450, cy + 260]]);
   line(doc, 'border', [[cx - 900, cy - 500], [cx - 400, cy - 100], [cx - 250, cy + 100], [cx - 450, cy + 450], [cx - 600, cy + 700]]);
+  city(doc, 'monarchie', 'mittel', cx + 140, cy + 20, 190, 21, 'Falkenstein');
+  city(doc, 'dorf', 'mittel', cx - 170, cy + 210, 105, 22, 'Brunnental');
+  city(doc, 'dorf', 'mittel', cx + 470, cy + 280, 95, 23, 'Ostfurt');
   label(doc, 'Eldoria', cx - 100, cy - 520, 'kontinent', -.05);
   label(doc, 'Nebelwald', cx - 600, cy - 420, 'region', -.1);
   label(doc, 'Drachenzähne', cx + 700, cy - 470, 'region', .05, 80);
-  label(doc, 'Burg Falkenstein', cx + 100, cy + 110, 'ort');
-  label(doc, 'Brunnental', cx - 150, cy + 262, 'ort', 0, 26);
 }
 
 function archipel(doc: Doc) {
@@ -56,18 +67,20 @@ function archipel(doc: Doc) {
   blob(doc, cx + 330, cy - 80, 150, 100, 3, 6, rnd, 70, 120);
   scatterIn(doc, ['tree', 'pine'], cx - 80, cy + 40, 300, 180, 36, rnd);
   scatterIn(doc, ['mountain'], cx + 330, cy - 80, 170, 110, 10, rnd, .6, 1);
-  add(doc, 'castle', cx + 120, cy + 130); add(doc, 'town', cx - 330, cy + 120); add(doc, 'lighthouse', cx - 600, cy + 40); add(doc, 'windmill', cx + 40, cy + 230);
+  add(doc, 'lighthouse', cx - 600, cy + 40); add(doc, 'windmill', cx + 40, cy + 330);
+  scatterIn(doc, ['tree', 'pine', 'tree', 'bush'], cx, cy + 20, 520, 330, 90, rnd, .7, 1.2);
   // snowy north
   blob(doc, cx - 200, cy - 1150, 520, 300, 1, 18, rnd, 150, 260);
   blob(doc, cx - 150, cy - 1180, 260, 140, 3, 8, rnd, 80, 130);
   scatterIn(doc, ['snowpine'], cx - 200, cy - 1130, 430, 230, 34, rnd);
   scatterIn(doc, ['mountain', 'crag'], cx - 150, cy - 1190, 260, 130, 9, rnd, .6, 1);
-  add(doc, 'town', cx - 330, cy - 1070);
+  scatterIn(doc, ['snowpine', 'snowpine', 'crag'], cx - 200, cy - 1130, 480, 260, 40, rnd);
   // desert east
   blob(doc, cx + 1250, cy + 150, 480, 340, 1, 18, rnd, 150, 260);
   scatterIn(doc, ['dune'], cx + 1250, cy + 150, 380, 240, 10, rnd);
   scatterIn(doc, ['cactus', 'palm', 'rock'], cx + 1250, cy + 150, 400, 260, 20, rnd);
-  add(doc, 'ruin', cx + 1380, cy + 60); add(doc, 'tent', cx + 1160, cy + 240);
+  add(doc, 'ruin', cx + 1380, cy + 20); add(doc, 'tent', cx + 1160, cy + 290);
+  scatterIn(doc, ['cactus', 'palm', 'dune', 'rock'], cx + 1250, cy + 150, 450, 300, 30, rnd);
   // swamp south-west
   blob(doc, cx - 1000, cy + 900, 450, 280, 1, 16, rnd, 140, 240);
   scatterIn(doc, ['swamp', 'deadtree', 'bush'], cx - 1000, cy + 900, 360, 210, 18, rnd);
@@ -80,8 +93,10 @@ function archipel(doc: Doc) {
   label(doc, 'Wintermark', cx - 200, cy - 1330, 'region', 0, 90);
   label(doc, 'Sandsee', cx + 1250, cy - 60, 'region', 0, 90);
   label(doc, 'Moorland', cx - 1000, cy + 700, 'region', 0, 90);
-  label(doc, 'Hafen Salzwind', cx - 330, cy + 170, 'ort');
-  label(doc, 'Burg Adlerhorst', cx + 120, cy + 190, 'ort');
+  city(doc, 'handel', 'mittel', cx - 340, cy + 120, 150, 31, 'Salzwind');
+  city(doc, 'monarchie', 'mittel', cx + 190, cy + 110, 170, 32, 'Adlerhorst');
+  city(doc, 'dorf', 'nord', cx - 330, cy - 1060, 100, 33, 'Eisfurt');
+  city(doc, 'dorf', 'wueste', cx + 1230, cy + 120, 100, 34, 'Sahr');
 }
 
 function hafenstadt(doc: Doc) {
@@ -91,11 +106,9 @@ function hafenstadt(doc: Doc) {
   scatterIn(doc, ['tree', 'pine'], cx + 470, cy - 120, 190, 140, 24, rnd);
   scatterIn(doc, ['hills'], cx - 520, cy + 30, 170, 80, 4, rnd);
   // town centre
-  add(doc, 'castle', cx - 30, cy - 130, 1.3); add(doc, 'church', cx + 90, cy - 20); add(doc, 'tower', cx - 190, cy - 60);
-  add(doc, 'walls', cx - 40, cy + 10, 1.5);
-  const homes = ['house', 'cottage', 'barn', 'house', 'cottage'];
-  for (let i = 0; i < 16; i++) add(doc, homes[i % homes.length], cx - 260 + rnd() * 520, cy + 40 + rnd() * 170, .9 + rnd() * .3);
-  add(doc, 'town', cx - 30, cy + 120, 1.5);              // village symbol: shown while zoomed out, replaced by the houses when zooming in
+  scatterIn(doc, ['tree', 'pine', 'bush'], cx, cy + 40, 700, 300, 70, rnd, .7, 1.2);
+  city(doc, 'festung', 'mittel', cx - 40, cy - 150, 170, 41, 'Möwenfels');
+  city(doc, 'hafen', 'mittel', cx - 150, cy + 290, 190, 42, 'Salzhafen');
   add(doc, 'windmill', cx - 420, cy + 120); add(doc, 'windmill', cx + 380, cy + 90);
   add(doc, 'lighthouse', cx - 600, cy + 260); add(doc, 'ship', cx - 420, cy + 520, 1.4); add(doc, 'ship', cx + 80, cy + 640, 1.6); add(doc, 'ship', cx + 380, cy + 540, 1.3);
   add(doc, 'tent', cx + 560, cy + 60);
@@ -103,9 +116,7 @@ function hafenstadt(doc: Doc) {
   add(doc, 'bridge', cx + 190, cy + 60, 1.1);
   line(doc, 'road', [[cx - 700, cy + 100], [cx - 420, cy + 150], [cx - 120, cy + 110], [cx + 190, cy + 100], [cx + 560, cy + 80]]);
   line(doc, 'road', [[cx - 30, cy + 20], [cx - 30, cy + 160], [cx - 80, cy + 380]]);
-  label(doc, 'Salzhafen', cx - 30, cy - 330, 'region', 0, 110);
-  label(doc, 'Burg Möwenfels', cx - 30, cy - 235, 'ort');
-  label(doc, 'Hafenmeile', cx - 120, cy + 245, 'ort', 0, 24);
+  label(doc, 'Salzhafen', cx - 30, cy - 420, 'region', 0, 110);
   label(doc, 'Alte Brücke', cx + 195, cy + 20, 'ort', 0, 22);
   label(doc, 'Leuchtturm', cx - 600, cy + 200, 'ort', 0, 22);
 }

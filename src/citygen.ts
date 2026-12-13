@@ -58,9 +58,9 @@ export function generateCity(doc: Doc, district: Line, o: CityOpts): CityResult 
   }
   const placed: Placed[] = [], cell = 40, grid = new Map<string, number[]>();
   const gk = (x: number, y: number) => Math.floor(x / cell) + ',' + Math.floor(y / cell);
-  const free = (x: number, y: number, r: number) => {
+  const free = (x: number, y: number, r: number, k = 0.92) => {
     for (let gx = Math.floor((x - r - 60) / cell); gx <= Math.floor((x + r + 60) / cell); gx++) for (let gy = Math.floor((y - r - 60) / cell); gy <= Math.floor((y + r + 60) / cell); gy++)
-      for (const i of grid.get(gx + ',' + gy) ?? []) { const q = placed[i]; if (Math.hypot(q.x - x, q.y - y) < (q.r + r) * 0.92) return false; }
+      for (const i of grid.get(gx + ',' + gy) ?? []) { const q = placed[i]; if (Math.hypot(q.x - x, q.y - y) < (q.r + r) * k) return false; }
     return true;
   };
   const reserve = (x: number, y: number, r: number) => { placed.push({ x, y, r }); const k = gk(x, y); (grid.get(k) ?? grid.set(k, []).get(k)!).push(placed.length - 1); };
@@ -69,7 +69,7 @@ export function generateCity(doc: Doc, district: Line, o: CityOpts): CityResult 
   const line = (type: string, pts: Pt[], closed = false) => { doc.lines.push({ id: doc.id(), type, pts, ...(closed ? { closed: true } : {}) }); };
   const radius = (kind: string, sc = 1) => { const { w, h } = worldSize(spriteById(kind), sc); return Math.max(w * 0.34, h * 0.2); };
   const rayLen = (a: number) => { const dx = Math.cos(a), dy = Math.sin(a); let t = 0; while (t < R * 3 && inPoly(poly, c0[0] + dx * t, c0[1] + dy * t)) t += 6; return t; };
-  let houses = 0, shops = 0, streets = 0;
+  let houses = 0, shops = 0, streets = 0, hafenNote: string | undefined;
   const kind = o.kind, dense = o.density;
 
   // ----- hill (monarchy / fortress): reuse a drawn hill inside the area, or add one
@@ -87,40 +87,100 @@ export function generateCity(doc: Doc, district: Line, o: CityOpts): CityResult 
   // ----- centre: market plaza (shifted away from the hill)
   let pc: Pt = [...c0];
   if (hillC) { const dx = c0[0] - hillC[0], dy = c0[1] - hillC[1], m = Math.hypot(dx, dy) || 1; pc = [c0[0] + dx / m * R * 0.14, c0[1] + dy / m * R * 0.14]; if (!inPoly(poly, pc[0], pc[1])) pc = [...c0]; }
-  const plazaR = Math.min(kind === 'handel' ? R * 0.2 : R * 0.13, 90);
-  if (kind !== 'dorf' || R > 150) {
-    line('plaza', Array.from({ length: 9 }, (_, i): Pt => [pc[0] + Math.cos(i * Math.PI * 2 / 9) * plazaR * (0.9 + rnd() * 0.2), pc[1] + Math.sin(i * Math.PI * 2 / 9) * plazaR * (0.9 + rnd() * 0.2)]), true);
+  const plazaR = Math.max(kind === 'dorf' ? 16 : 0, Math.min(kind === 'handel' ? R * 0.2 : R * 0.13, 90));
+  {
+    line(kind === 'dorf' ? 'park' : 'plaza', Array.from({ length: 9 }, (_, i): Pt => [pc[0] + Math.cos(i * Math.PI * 2 / 9) * plazaR * (0.9 + rnd() * 0.2), pc[1] + Math.sin(i * Math.PI * 2 / 9) * plazaR * (0.9 + rnd() * 0.2)]), true);
     reserve(pc[0], pc[1], plazaR * 0.9);
   }
 
-  // ----- streets: avenues from the plaza to gates, a ring road, alleys
-  const mainType = kind === 'monarchie' ? 'avenue' : kind === 'dorf' ? 'dirt' : 'cobble';
-  const gates = kind === 'dorf' ? 2 + Math.floor(rnd() * 2) : 3 + Math.floor(rnd() * 3), a0 = rnd() * Math.PI * 2, gatePts: { p: Pt; a: number }[] = [];
-  const segs: [Pt, Pt][] = [];
-  const addStreet = (type: string, pts: Pt[]) => { line(type, pts); streets++; for (let i = 0; i + 1 < pts.length; i++) segs.push([pts[i], pts[i + 1]]); };
+  // ----- street network. Towns: avenues to the gates, 1-2 ring roads that cross every avenue, alleys that join avenue and ring
+  // (so blocks form between them). Villages: one winding dirt road through the green, a few lanes ending at farmsteads.
+  const TAU = Math.PI * 2, village = kind === 'dorf';
+  const roadHalf: Record<string, number> = { dirt: 2.3, road: 2.3, cobble: 3, avenue: 5, alley: 1.4 };
+  const segs: { a: Pt; b: Pt; hw: number }[] = [], streetList: { type: string; pts: Pt[] }[] = [];
+  const addStreet = (type: string, pts: Pt[], houses = true) => {
+    if (pts.length < 2) return; line(type, pts); streets++;
+    for (let i = 0; i + 1 < pts.length; i++) segs.push({ a: pts[i], b: pts[i + 1], hw: roadHalf[type] ?? 3 });
+    if (houses) streetList.push({ type, pts });
+  };
   const wobble = (a: Pt, b: Pt, n: number, amp: number): Pt[] => { const out: Pt[] = [a]; const dx = b[0] - a[0], dy = b[1] - a[1], m = Math.hypot(dx, dy) || 1; for (let i = 1; i < n; i++) { const t = i / n, off = (rnd() - 0.5) * amp + Math.sin(t * Math.PI * 2 + a[0]) * amp * 0.4; out.push([a[0] + dx * t - dy / m * off, a[1] + dy * t + dx / m * off]); } out.push(b); return out; };
-  for (let g = 0; g < gates; g++) {
-    const a = a0 + g * Math.PI * 2 / gates + (rnd() - 0.5) * 0.5, t = rayLen(a) - 4, gp: Pt = [c0[0] + Math.cos(a) * t, c0[1] + Math.sin(a) * t];
-    gatePts.push({ p: gp, a });
-    const from: Pt = [pc[0] + Math.cos(a) * plazaR, pc[1] + Math.sin(a) * plazaR];
-    addStreet(mainType, wobble(from, gp, 5, R * 0.1));
-    addStreet(kind === 'dorf' ? 'dirt' : 'road', wobble(gp, [gp[0] + Math.cos(a) * R * 0.55, gp[1] + Math.sin(a) * R * 0.55], 3, R * 0.12));   // road leaving the town
+  const PT = (a: number, f: number): Pt => { const t = rayLen(a) * f; return [c0[0] + Math.cos(a) * t, c0[1] + Math.sin(a) * t]; };
+  const inHill = (p: Pt) => !!hillC && Math.hypot(p[0] - hillC[0], p[1] - hillC[1]) < hillR * 0.95;
+  const norm = (a: number) => ((a % TAU) + TAU) % TAU;
+  const gatePts: { p: Pt; a: number }[] = [];
+  const mainType = kind === 'monarchie' ? 'avenue' : 'cobble';
+  const clear = (x: number, y: number) => { let m = Infinity; for (const s of segs) m = Math.min(m, distToSeg(x, y, s.a, s.b) - s.hw); return m; };
+  const gateExit = (a: number, gp: Pt) => addStreet(village ? 'dirt' : 'road', wobble(gp, [gp[0] + Math.cos(a) * R * 0.55, gp[1] + Math.sin(a) * R * 0.55], 3, R * 0.12), false);
+  const pr = plazaR / Math.max(R, 1);
+  let gateAngles: number[] = [];
+  if (!village) {
+    const n = R > 320 ? 5 : R > 180 ? 4 : 3, a0 = rnd() * TAU;
+    let cand = Array.from({ length: n }, (_, i) => norm(a0 + i * TAU / n + (rnd() - 0.5) * 0.25));
+    if (hillC) {   // keep the avenues out of the castle hill; a dedicated castle road leads up to it instead
+      const ha = Math.atan2(hillC[1] - c0[1], hillC[0] - c0[0]), hd = Math.hypot(hillC[0] - c0[0], hillC[1] - c0[1]), hw = Math.asin(Math.min(1, hillR / Math.max(hd, 1))) + 0.1;
+      const f = cand.filter(a => Math.abs(Math.atan2(Math.sin(a - ha), Math.cos(a - ha))) > hw); if (f.length >= 2) cand = f;
+    }
+    gateAngles = cand.sort((x, y) => x - y);
+    const rf = R > 260 ? [0.5, 0.76] : R > 120 ? [0.58] : [];
+    const B = [pr + 0.05, ...rf, 0.92].sort((x, y) => x - y);
+    const tang = B.slice(0, -1).map((b0, i) => (B[i + 1] - b0) * R > 110 ? (b0 + B[i + 1]) / 2 : 0);   // bands wide enough for a cross street
+    const fr = [...new Set([...rf, ...tang.filter(Boolean), 0.92])].sort((x, y) => x - y).filter(f => f > pr + 0.04);
+    const delta = (g: number, f: number) => 0.07 * Math.sin(f * 6.5 + g * 2.1);       // gentle sideways bend, shared with the rings
+    const avPt = (g: number, f: number) => PT(gateAngles[g] + delta(g, f), f);
+    gateAngles.forEach((a, g) => {
+      const gp: Pt = [c0[0] + Math.cos(a) * (rayLen(a) - 4), c0[1] + Math.sin(a) * (rayLen(a) - 4)];
+      gatePts.push({ p: gp, a });
+      addStreet(mainType, [[pc[0] + Math.cos(a) * plazaR, pc[1] + Math.sin(a) * plazaR], ...fr.map(f => avPt(g, f)), gp]);
+      gateExit(a, gp);
+    });
+    for (const f of rf) {                                  // ring roads: pass exactly through the avenue points
+      const angs = [...gateAngles.map((a, g) => a + delta(g, f))]; for (let i = 0; i < 30; i++) angs.push(i * TAU / 30);
+      angs.sort((x, y) => norm(x) - norm(y));
+      const pts = angs.map(a => PT(a, f)), runs: Pt[][] = []; let run: Pt[] = [], hit = false;
+      for (const p of pts) { if (inHill(p)) { hit = true; if (run.length) runs.push(run); run = []; } else run.push(p); }
+      if (run.length) runs.push(run);
+      if (!hit) { runs[0].push(runs[0][0]); } else if (runs.length > 1 && !inHill(pts[0]) && !inHill(pts[pts.length - 1])) runs[0] = [...runs.pop()!, ...runs[0]];
+      for (const r of runs) addStreet(f === rf[0] && kind !== 'monarchie' ? 'dirt' : 'cobble', r);
+    }
+    gateAngles.forEach((a0g, g) => {                       // alleys inside every wedge between two avenues
+      const a1 = gateAngles[(g + 1) % gateAngles.length], wedge = norm(a1 - a0g) || TAU;
+      for (let bi = 0; bi < B.length - 1; bi++) {
+        const b0 = B[bi], b1 = B[bi + 1], cnt = wedge > 1.5 ? 2 : 1;
+        for (let k = 1; k <= cnt; k++) {
+          const am = a0g + wedge * k / (cnt + 1), pa = PT(am, b0), pm = PT(am + (rnd() - 0.5) * 0.06, (b0 + b1) / 2), pb = PT(am, b1);
+          if ((b1 - b0) * R > 30 && ![pa, pm, pb].some(inHill) && (bi > 0 || R > 150)) addStreet('alley', [pa, pm, pb]);
+        }
+        const fm = tang[bi];
+        if (fm) { const arc: Pt[] = []; for (let s = 0; s <= 5; s++) { const g0 = g, a = a0g + delta(g0, fm) + (wedge - delta(g0, fm) + delta((g + 1) % gateAngles.length, fm)) * s / 5; arc.push(PT(a, fm)); } if (!arc.some(inHill)) addStreet('alley', arc); }
+      }
+    });
+    if (hillC) {                                            // castle road from the plaza up the hill
+      const ha = Math.atan2(hillC[1] - pc[1], hillC[0] - pc[0]), top: Pt = [hillC[0] - Math.cos(ha) * hillR * 0.3, hillC[1] - Math.sin(ha) * hillR * 0.3];
+      addStreet(mainType, wobble([pc[0] + Math.cos(ha) * plazaR, pc[1] + Math.sin(ha) * plazaR], top, 4, R * 0.04), false);
+    }
+  } else {
+    const aa = rnd() * TAU, ab = aa + Math.PI + (rnd() - 0.5) * 0.8;
+    const ga: Pt = [c0[0] + Math.cos(aa) * (rayLen(aa) - 4), c0[1] + Math.sin(aa) * (rayLen(aa) - 4)], gb: Pt = [c0[0] + Math.cos(ab) * (rayLen(ab) - 4), c0[1] + Math.sin(ab) * (rayLen(ab) - 4)];
+    gatePts.push({ p: ga, a: aa }, { p: gb, a: ab });
+    const main = [...wobble(ga, pc, 4, R * 0.1), ...wobble(pc, gb, 4, R * 0.1).slice(1)];
+    addStreet('dirt', main); gateExit(aa, ga); gateExit(ab, gb);
+    const lanes = R > 130 ? 3 + (rnd() < 0.5 ? 1 : 0) : 2, along = (u: number): Pt => { const i = Math.min(main.length - 2, Math.floor(u * (main.length - 1))); const t = u * (main.length - 1) - i; return [main[i][0] + (main[i + 1][0] - main[i][0]) * t, main[i][1] + (main[i + 1][1] - main[i][1]) * t]; };
+    for (let l = 0; l < lanes; l++) {                      // lanes branch off the main road and end at a farmstead
+      for (let tryN = 0; tryN < 12; tryN++) {
+        const u = 0.15 + rnd() * 0.7, q = along(u), u2 = along(Math.min(1, u + 0.05)), dir = Math.atan2(u2[1] - q[1], u2[0] - q[0]) + (rnd() < 0.5 ? 1 : -1) * (1.1 + rnd() * 0.5), len = R * (0.35 + rnd() * 0.25);
+        const e: Pt = [q[0] + Math.cos(dir) * len, q[1] + Math.sin(dir) * len];
+        if (inPoly(poly, e[0], e[1]) && edgeDist(e[0], e[1]) > 14 && !inHill(e) && Math.hypot(e[0] - pc[0], e[1] - pc[1]) > plazaR * 2) { addStreet('dirt', wobble(q, e, 3, R * 0.05)); break; }
+      }
+    }
+    if (hillC) addStreet('dirt', wobble(pc, hillC, 3, R * 0.03), false);
   }
-  const ringK = 0.55, ringPts: Pt[] = []; for (let i = 0; i < poly.length; i += 3) ringPts.push([c0[0] + (poly[i][0] - c0[0]) * ringK, c0[1] + (poly[i][1] - c0[1]) * ringK]);
-  if (kind !== 'dorf' && R > 120) { const rp = [...ringPts, ringPts[0]]; addStreet(kind === 'monarchie' ? 'cobble' : 'dirt', rp); }
-  const alleys = Math.round((kind === 'dorf' ? 3 : 8) * Math.max(0.6, Math.min(2, R / 220)));
-  for (let i = 0; i < alleys; i++) {
-    const a = rnd() * Math.PI * 2, t0 = rayLen(a), r0 = t0 * (0.3 + rnd() * 0.15), r1 = t0 * (0.8 + rnd() * 0.12);
-    const A0: Pt = [c0[0] + Math.cos(a) * r0, c0[1] + Math.sin(a) * r0], A1: Pt = [c0[0] + Math.cos(a + (rnd() - 0.5) * 0.4) * r1, c0[1] + Math.sin(a + (rnd() - 0.5) * 0.4) * r1];
-    if (inPoly(poly, A0[0], A0[1]) && inPoly(poly, A1[0], A1[1])) addStreet('alley', wobble(A0, A1, 4, R * 0.06));
-  }
-  const nearRoad = (x: number, y: number) => { let m = Infinity; for (const [a, b] of segs) m = Math.min(m, distToSeg(x, y, a, b)); return m; };
+  const nearRoad = (x: number, y: number) => clear(x, y);
 
   // ----- landmarks
   const kind0 = (arr: string[]) => arr.find(ok) ?? arr[0];
   const place = (id: string, x: number, y: number, sc = 1, force = false) => {
     if (!ok(id)) return false; const r = radius(id, sc);
-    if (!force && (!inPoly(poly, x, y) || !free(x, y, r))) return false;
+    if (!force && (!inPoly(poly, x, y) || !free(x, y, r) || clear(x, y) < r * 0.5)) return false;
     add(id, x, y, sc, 0); reserve(x, y, r); return true;
   };
   const near = (id: string, sc: number, cx: number, cy: number, rmin: number, rmax: number, tries = 80) => {
@@ -154,7 +214,8 @@ export function generateCity(doc: Doc, district: Line, o: CityOpts): CityResult 
   if (kind === 'festung') for (let i = 0; i < 4; i++) { near('laden_wachhaus', 1, c0[0], c0[1], R * 0.3, R * 0.85); near('laden_schmiede', 1, c0[0], c0[1], R * 0.3, R * 0.8); }
   if (kind === 'hafen') {   // docks: find the shore and put piers, boats, crane and a lighthouse there
     const water: number[] = []; for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12, d = rayLen(a) + 24; if (doc.terrain.get(Math.floor((c0[0] + Math.cos(a) * d) / 4), Math.floor((c0[1] + Math.sin(a) * d) / 4)) === 0) water.push(a); }
-    if (!water.length) { return finish('Keine Küste am Stadtgebiet gefunden: Lege das Gebiet an das Meer, damit Stege und Schiffe entstehen.'); }
+    if (!water.length) hafenNote = 'Keine Küste am Stadtgebiet gefunden: Die Stadt wurde ohne Stege und Schiffe gebaut. Lege das Gebiet an das Meer, damit sie entstehen.';
+    else {
     const sx = water.reduce((s, a) => s + Math.cos(a), 0), sy = water.reduce((s, a) => s + Math.sin(a), 0), base = Math.atan2(sy, sx);
     for (let i = 0; i < 4 + Math.round(R / 160); i++) {
       const a = base + (i - 2) * 0.28 + (rnd() - 0.5) * 0.1, d = rayLen(a) - 8, px = c0[0] + Math.cos(a) * d, py = c0[1] + Math.sin(a) * d;
@@ -164,32 +225,63 @@ export function generateCity(doc: Doc, district: Line, o: CityOpts): CityResult 
     }
     const ca = base + 0.9; place('hafenkran', c0[0] + Math.cos(ca) * (rayLen(ca) - 40), c0[1] + Math.sin(ca) * (rayLen(ca) - 40), 1);
     const la = base - 1.0; add('lighthouse', c0[0] + Math.cos(la) * (rayLen(la) - 10), c0[1] + Math.sin(la) * (rayLen(la) - 10), 1);
+    }
   }
 
-  // ----- houses: along the streets first, then fill the gaps
-  const wantShops = kind === 'handel' ? 0.34 : kind === 'dorf' ? 0.06 : kind === 'magier' ? 0.28 : 0.2;
-  const spawn = (x: number, y: number) => {
-    if (!inPoly(poly, x, y) || edgeDist(x, y) < 16) return false;
-    const t = Math.hypot(x - c0[0], y - c0[1]) / Math.max(R, 1);
-    const shop = t < 0.75 && rnd() < wantShops * (1.25 - t) && P.shops.length;
-    const id = shop ? pick(P.shops) : t > 0.78 && rnd() < 0.55 ? pick(P.huts) : pick(P.homes);
-    const sc = 0.9 + rnd() * 0.2, r = radius(id, sc);
-    if (!ok(id) || nearRoad(x, y) < r * 0.7 + 7 || !free(x, y, r)) return false;
-    add(id, x, y, sc, (rnd() - 0.5) * 0.06); reserve(x, y, r); shop ? shops++ : houses++; return true;
+  // ----- buildings. Towns: terraced rows hugging both sides of every street, then the block interiors filled shoulder to shoulder.
+  // Villages: farmsteads with gaps, each with barn / garden plot behind, a few houses around the green.
+  const wantShops = kind === 'handel' ? 0.34 : kind === 'dorf' ? 0.05 : kind === 'magier' ? 0.28 : 0.2;
+  const foot = (id: string, sc: number) => { const { w, h } = worldSize(spriteById(id), sc); return Math.max(w * 0.4, h * 0.17); };
+  const kk = village ? Math.max(1.12, 1.5 / Math.sqrt(dense)) : Math.max(0.82, Math.min(1.3, 1 / Math.sqrt(dense)));
+  const tOf = (x: number, y: number) => Math.hypot(x - c0[0], y - c0[1]) / Math.max(R, 1);
+  const pickBuilding = (t: number, type: string) => {
+    const front = type === 'avenue' || type === 'cobble' ? 1.5 : type === 'alley' ? 0.3 : 0.8;
+    const shop = P.shops.length > 0 && (village ? rnd() < wantShops : t < 0.8 && rnd() < wantShops * front * (1.3 - t));
+    const id = shop ? pick(P.shops) : village ? (rnd() < 0.6 ? pick(P.huts) : pick(P.homes)) : t > 0.82 && rnd() < 0.5 ? pick(P.huts) : pick(P.homes);
+    return { id, sc: 0.92 + rnd() * 0.16, shop };
   };
-  const pitch = 40 / Math.max(0.5, dense);
-  for (const [a, b] of segs) {                                         // lined up along streets
-    const len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.floor(len / pitch), dx = (b[0] - a[0]) / len, dy = (b[1] - a[1]) / len;
-    for (let i = 0; i <= n; i++) for (const side of [-1, 1]) { const off = 24 + rnd() * 8, x = a[0] + dx * i * pitch - dy * off * side + (rnd() - 0.5) * 8, y = a[1] + dy * i * pitch + dx * off * side + (rnd() - 0.5) * 8; spawn(x, y); }
+  const commit = (x: number, y: number, b: { id: string; sc: number; shop: boolean }, minClear = 0.55) => {
+    if (!ok(b.id) || !inPoly(poly, x, y) || edgeDist(x, y) < (village ? 14 : 12) || inHill([x, y])) return false;
+    const fr = foot(b.id, b.sc);
+    if (clear(x, y) < fr * minClear || !free(x, y, fr, kk)) return false;
+    add(b.id, x, y, b.sc, (rnd() - 0.5) * 0.04); reserve(x, y, fr); b.shop ? shops++ : houses++; return true;
+  };
+  for (const st of streetList) {                               // frontage: walk along each street, both sides
+    const pts = st.pts, hw = roadHalf[st.type] ?? 3, cum = [0];
+    for (let i = 0; i + 1 < pts.length; i++) cum.push(cum[i] + Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]));
+    const L = cum[cum.length - 1];
+    const at = (s: number) => { let i = 0; while (i < pts.length - 2 && cum[i + 1] < s) i++; const sl = Math.max(1e-6, cum[i + 1] - cum[i]), u = Math.min(1, Math.max(0, (s - cum[i]) / sl)), dx = pts[i + 1][0] - pts[i][0], dy = pts[i + 1][1] - pts[i][1], m = Math.hypot(dx, dy) || 1; return { x: pts[i][0] + dx * u, y: pts[i][1] + dy * u, tx: dx / m, ty: dy / m }; };
+    for (const side of [-1, 1]) {
+      let s = 4 + rnd() * 10;
+      while (s < L - 4) {
+        const c0s = at(s), b = pickBuilding(tOf(c0s.x, c0s.y), st.type), w = worldSize(spriteById(b.id), b.sc).w, fr = foot(b.id, b.sc);
+        const c = at(Math.min(L - 1, s + w * 0.5)), off = hw + fr * 0.6 + (village ? 4 + rnd() * 10 : 2.5), x = c.x - c.ty * off * side, y = c.y + c.tx * off * side;
+        const done = commit(x, y, b);
+        if (done && village) {                                   // farmstead: barn behind the house, sometimes a garden plot
+          const bx = x - c.ty * side * fr * 2.3, by = y + c.tx * side * fr * 2.3;
+          if (rnd() < 0.5 && commit(bx, by, { id: 'barn', sc: 0.8, shop: false }, 0.4)) houses--;
+          else if (rnd() < 0.5) { const gx = x - c.ty * side * fr * 3.6, gy = y + c.tx * side * fr * 3.6, gw = 22 + rnd() * 14, gh = 16 + rnd() * 10;
+            const f: Pt[] = [[gx - gw, gy - gh], [gx + gw, gy - gh * 0.9], [gx + gw * 0.9, gy + gh], [gx - gw * 0.9, gy + gh * 0.9]];
+            if (f.every(p => inPoly(poly, p[0], p[1]) && edgeDist(p[0], p[1]) > 6 && clear(p[0], p[1]) > 2) && free(gx, gy, gw * 0.7, 1)) { line('field', f, true); reserve(gx, gy, gw * 0.8); } }
+        }
+        s += done ? w * (village ? 1.0 + rnd() * 1.1 : 0.88 + rnd() * 0.1) : 9;
+      }
+    }
   }
-  for (let gy = Math.floor(bb.y0 / pitch); gy <= Math.floor(bb.y1 / pitch); gy++) for (let gx = Math.floor(bb.x0 / pitch); gx <= Math.floor(bb.x1 / pitch); gx++)
-    spawn((gx + 0.5 + (rnd() - 0.5) * 0.7) * pitch, (gy + 0.5 + (rnd() - 0.5) * 0.7) * pitch);
+  if (village) for (let i = 0, n = 5 + Math.round(R / 40); i < n; i++) { const a = rnd() * TAU, d = plazaR * (1.5 + rnd() * 1.2); commit(pc[0] + Math.cos(a) * d, pc[1] + Math.sin(a) * d, pickBuilding(0.1, 'dirt')); }
+  else {                                                        // block interiors
+    const step = 27 / Math.sqrt(dense), jit = step * 0.35;
+    for (let gy = Math.floor(bb.y0 / step); gy <= Math.floor(bb.y1 / step); gy++) for (let gx = Math.floor(bb.x0 / step); gx <= Math.floor(bb.x1 / step); gx++) {
+      const x = (gx + 0.5) * step + (rnd() - 0.5) * jit, y = (gy + 0.5) * step + (rnd() - 0.5) * jit;
+      commit(x, y, pickBuilding(tOf(x, y), 'alley'), 0.7);
+    }
+  }
 
   // ----- outskirts: fields, farms, trees, a park
-  if (kind === 'dorf' || R > 200) for (let i = 0; i < (kind === 'dorf' ? 4 : 2); i++) {
+  if (kind === 'dorf' || R > 200) for (let i = 0; i < (kind === 'dorf' ? 4 + Math.round(R / 50) : 2); i++) {
     const a = rnd() * Math.PI * 2, d = rayLen(a) * 0.82, fx = c0[0] + Math.cos(a) * d, fy = c0[1] + Math.sin(a) * d, w = 50 + rnd() * 40, h = 36 + rnd() * 30;
     const f: Pt[] = [[fx - w, fy - h], [fx + w, fy - h * 0.8], [fx + w * 0.9, fy + h], [fx - w * 0.8, fy + h * 0.9]];
-    if (f.every(p => inPoly(poly, p[0], p[1])) && free(fx, fy, w * 0.6)) { line('field', f, true); reserve(fx, fy, w * 0.9); }
+    if (f.every(p => inPoly(poly, p[0], p[1]) && clear(p[0], p[1]) > 4) && free(fx, fy, w * 0.6)) { line('field', f, true); reserve(fx, fy, w * 0.9); }
   }
   if (kind !== 'dorf' && R > 220) for (let i = 0; i < 8; i++) {
     const a = rnd() * Math.PI * 2, d = R * (0.2 + rnd() * 0.45), px = c0[0] + Math.cos(a) * d, py = c0[1] + Math.sin(a) * d, pr = 28 + rnd() * 22;
@@ -206,7 +298,7 @@ export function generateCity(doc: Doc, district: Line, o: CityOpts): CityResult 
   }
   // ----- town symbol for far-out views, name label
   add('town', c0[0], c0[1], Math.max(0.8, Math.min(2.4, R / 120)));
-  return finish();
+  return finish(hafenNote);
 
   function finish(note?: string): CityResult {
     const name = o.name.trim() || cityName(o.culture, o.seed), size = Math.max(22, Math.min(64, R * 0.16));

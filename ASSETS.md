@@ -5,22 +5,19 @@ CC0 bevorzugt, CC-BY mit Namensnennung. Kein NC, kein ND, nichts ohne klare Lize
 
 ## Im Repository
 
-**Es steckt kein Fremd-Asset im Repository.** Alle 234 Sprites in `public/sprites/vector/*.svg` und `public/sprites/pixel/*.png` sind eigene Arbeit (Vektor- und Pixel-Look):
+**Es steckt kein Fremd-Asset im Repository.** Alle 234 Sprites in `public/sprites/*.svg` sind eigene Arbeit (Vektor-Look):
 Die Vorlagen sind Vektorzeichnungen im selben Stil, erzeugt von `tools/make_sprites.py` (32 Grundsprites), `tools/spritelib_buildings.py` (parametrische Häuser) und `tools/make_sprites_ext.py` (restliche 202, darunter 20 Verzierungen: 50 Wohnhäuser in fünf Kulturen, 35 Läden, Hütten, Wahrzeichen wie Erzmagierturm, Burgen, Zwergenfestung, Weltenbaum, Tannen und Waldflächen, Berge, Hügel, Drachen, Schiffe, Wüsten- und Eisobjekte). Daraus macht `tools/pixelize.py` Pixel-Art (Verkleinern, harte Kanten, eine gemeinsame 64-Farben-Palette, dunkle Umrisse). Alles neu bauen: `tools/build_sprites.sh` (Python mit Pillow, Node mit playwright). Die Optik orientiert sich nur allgemein am Pixel-Art-Genre; es wurde kein fremdes Sprite-Paket verwendet oder nachgezeichnet.
 
 | Werk | Autor | Lizenz | Stand |
 |---|---|---|---|
 | Sprites in `public/sprites/` und Generatoren in `tools/` | Projekt-Autoren | CC0 1.0 (zusätzlich wie der Code unter MIT nutzbar) | 2026-12-13 |
 
-Auch das Terrain (Küstenlinie, Flachwasser, Wellenlinien) und die Linienstile werden im Code gezeichnet.
+Auch das Terrain (Küstenlinie, Flachwasser, Bodentexturen, Meerestextur) und die Linienstile werden im Code gezeichnet.
 
 ## Schrift
 
-| Paket | Autor | URL | Lizenz | Geprüft |
-|---|---|---|---|---|
-| Pixelify Sans (Latin, 400 und 700, woff2) | The Pixelify Sans Project Authors | https://github.com/eifetx/Pixelify-Sans (Dateien aus npm `@fontsource/pixelify-sans` 5.3.1) | SIL Open Font License 1.1 (Weitergabe mit Lizenztext erlaubt), Kopie in `public/fonts/Pixelify-Sans-OFL.txt` | 2026-12-13, Lizenzdatei im Paket gelesen |
+Keine eingebundene Schrift: Beschriftungen nutzen die Systemschrift (Palatino, Georgia, serif).
 
-Die Schrift wird nur für Beschriftungen auf der Karte verwendet.
 
 ## Früher verwendet, entfernt
 

@@ -2,7 +2,7 @@ import { Doc, type Label, type Line, type ObjSnap } from './doc';
 import { Terrain } from './terrain';
 import { History, type Entry } from './history';
 import { render, labelHalfSize, selBox, handlePositions, visible, spreadLabels, type Cam, type Sel, type SelObj } from './render';
-import { saveAutosave, loadAutosave } from './store';
+import { saveAutosave, loadAutosave, putMap, listMaps, getMapMeta, getMapText, renameMap, deleteMap, type MapMeta } from './store';
 import { fillFor } from './biomes';
 import { generateCity, cityName, type CityOpts } from './citygen';
 import { LINE_DEF, isArea, inPoly, distToSeg, thin, type Pt } from './lines';
@@ -74,7 +74,8 @@ async function autosaveNow() {
   clearTimeout(saveTimer); if (!dirtySave) return; dirtySave = false;
   try { await saveAutosave(doc.serialize()); } catch { if (!saveWarned) { saveWarned = true; toast('Automatisches Sichern nicht möglich. Bitte speichere die Karte als Datei.'); } }
 }
-function markDirty() { dirtySave = true; clearTimeout(saveTimer); saveTimer = window.setTimeout(autosaveNow, 1200); }
+let unsaved = false;   // changes since the last save into the library
+function markDirty() { unsaved = true; dirtySave = true; clearTimeout(saveTimer); saveTimer = window.setTimeout(autosaveNow, 1200); }
 function pushHistory(e: Entry) { history.push(e); histSerial++; markDirty(); }
 function commit(before: ObjSnap) {
   const after = doc.snap();
@@ -148,22 +149,65 @@ function exportPng(whole: boolean, shrinkTry = 0) {
     toast('Export fehlgeschlagen: Das Bild ist für den Browser zu groß.');
   }, 'image/png');
 }
-function save() { flush(); download(new Blob([doc.serialize()], { type: 'application/json' }), 'karte.json'); toast('Karte als karte.json gespeichert'); }
+// ---------- library of saved maps (kept in this browser on this device) ----------
+const CUR_KEY = 'dnd-map-creator:current';
+let curId: string | null = null, curName = '', defName = '';
+try { const c = JSON.parse(localStorage.getItem(CUR_KEY) || 'null'); if (c && typeof c.id === 'string') { curId = c.id; curName = String(c.name ?? ''); } } catch { /* ignore */ }
+function setCurrent(id: string | null, name = '') { curId = id; curName = name; try { id ? localStorage.setItem(CUR_KEY, JSON.stringify({ id, name })) : localStorage.removeItem(CUR_KEY); } catch { /* ignore */ } }
+/** Small preview image of the whole map for the gallery. */
+function renderThumb(): string {
+  const b = contentBounds(), W = 360, H = 240, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d')!; g.fillStyle = '#c9bd96'; g.fillRect(0, 0, W, H);
+  if (b) {
+    const bw = b.x1 - b.x0, bh = b.y1 - b.y0, pad = Math.max(30, 0.04 * Math.max(bw, bh)), z = Math.min(W / (bw + 2 * pad), H / (bh + 2 * pad));
+    try { render(g, doc, { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, zoom: z }, W, H, 1, { showAll: true, layers: ui.layers }); } catch { /* blank preview is fine */ }
+  }
+  return c.toDataURL('image/jpeg', 0.8);
+}
+async function save(saveAs = false) {
+  flush();
+  let name = curName;
+  if (saveAs || !curId || !name) {
+    const def = name || doc.frame?.title || defName || 'Meine Karte', n = prompt('Name der Karte:', def);
+    if (n === null) return;
+    name = n.trim().slice(0, 80) || def;
+  }
+  const id = saveAs || !curId ? 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) : curId;
+  const text = doc.serialize();
+  try { await putMap({ id, name, updated: Date.now(), thumb: renderThumb(), bytes: text.length, sprites: doc.sprites.length, lines: doc.lines.length, labels: doc.labels.length }, text); }
+  catch { toast('Speichern fehlgeschlagen: Der Browser-Speicher ist voll oder nicht verfügbar. Nutze "Exportieren" für eine Datei.', 6000); return; }
+  setCurrent(id, name); unsaved = false; toast(`"${name}" auf diesem Gerät gespeichert`);
+}
+function emptyDoc() { return !(doc.sprites.length || doc.lines.length || doc.labels.length || doc.terrain.chunks.size); }
+async function openSaved(id: string) {
+  if (unsaved && !emptyDoc() && !confirm('Die aktuelle Karte hat ungespeicherte Änderungen. Trotzdem eine andere Karte öffnen?')) return false;
+  const [meta, text] = await Promise.all([getMapMeta(id), getMapText(id)]);
+  if (!meta || text === null) { toast('Diese Karte wurde nicht gefunden.'); return false; }
+  flush();
+  try { doc.load(text); } catch (e) { toast('Laden fehlgeschlagen: ' + (e as Error).message, 5000); return false; }
+  history.clear(); clearSel(); ui.hover = null; ui.draft = null; setCurrent(id, meta.name); markDirty(); unsaved = false; animateTo(fitCam(), 300); toast(`"${meta.name}" geöffnet`);
+  return true;
+}
+async function exportSaved(id: string | null) {
+  let text: string, name: string;
+  if (id) { const [m, t] = await Promise.all([getMapMeta(id), getMapText(id)]); if (!m || t === null) return; text = t; name = m.name; } else { flush(); text = doc.serialize(); name = curName || 'karte'; }
+  download(new Blob([text], { type: 'application/json' }), name.replace(/[^\p{L}\p{N} _-]/gu, '').trim().replace(/\s+/g, '-').toLowerCase() + '.json'); toast('Als Datei exportiert');
+}
 const fileIn = document.createElement('input'); fileIn.type = 'file'; fileIn.accept = '.json,application/json'; fileIn.hidden = true; document.body.appendChild(fileIn);
 fileIn.onchange = () => { const f = fileIn.files?.[0]; if (f) loadFile(f); fileIn.value = ''; };
 async function loadFile(f: File) {
   try { doc.load(await f.text()); } catch (e) { toast('Laden fehlgeschlagen: ' + (e as Error).message, 5000); return; }
-  history.clear(); clearSel(); ui.hover = null; ui.draft = null; markDirty(); animateTo(fitCam(), 300); toast('Karte geladen');
+  history.clear(); clearSel(); ui.hover = null; ui.draft = null; setCurrent(null); markDirty(); animateTo(fitCam(), 300); toast('Datei importiert. Mit Strg+S legst du sie in deinen Karten ab.');
 }
 function loadTemplate(id: string) {
   const t = TEMPLATES.find(x => x.id === id); if (!t) return;
   if ((doc.sprites.length || doc.lines.length || doc.labels.length || doc.terrain.chunks.size) && !confirm(`Die Vorlage "${t.name}" ersetzt die aktuelle Karte. Nicht gespeicherte Änderungen gehen verloren. Fortfahren?`)) return;
-  flush(); doc.clear(); t.build(doc); history.clear(); clearSel(); ui.hover = null; ui.draft = null; markDirty();
+  flush(); doc.clear(); t.build(doc); setCurrent(null); defName = t.name; history.clear(); clearSel(); ui.hover = null; ui.draft = null; markDirty();
   animateTo(fitCam(), 500); toast(`Vorlage "${t.name}" geladen`);
 }
 function newMap() {
   if (!confirm('Neue, leere Karte beginnen? Nicht gespeicherte Änderungen gehen verloren.')) return;
-  flush(); doc.clear(); history.clear(); clearSel(); ui.hover = null; ui.draft = null; markDirty(); toast('Neue Karte');
+  flush(); doc.clear(); setCurrent(null); defName = ''; history.clear(); clearSel(); ui.hover = null; ui.draft = null; markDirty(); toast('Neue Karte');
 }
 
 // ---------- editing operations ----------
@@ -516,8 +560,8 @@ addEventListener('keydown', e => {
     else if (key === 'd') { e.preventDefault(); duplicateSel(); }
     else if (key === 'g') { e.preventDefault(); e.shiftKey ? ungroupSel() : groupSel(); }
     else if (key === 'a') { e.preventDefault(); setTool('select'); selectAll(); }
-    else if (key === 's') { e.preventDefault(); save(); }
-    else if (key === 'o') { e.preventDefault(); fileIn.click(); }
+    else if (key === 's') { e.preventDefault(); void save(e.shiftKey); }
+    else if (key === 'o') { e.preventDefault(); uiApi.openGallery(); }
     else if (key === '0') { e.preventDefault(); fit(); }
     return;
   }
@@ -581,7 +625,8 @@ function newSeed() { ui.city.seed = 1 + Math.floor(Math.random() * 1e6); }
 // ---------- UI + frame loop ----------
 const uiApi = createUI({
   ui, doc, canUndo: () => history.canUndo, canRedo: () => history.canRedo, zoom: () => cam.zoom,
-  setTool, undo, redo, save, open: () => fileIn.click(), newMap, exportPng, zoomBy, zoomTo, fit, keyEdit, deleteSel, duplicateSel,
+  setTool, undo, redo, save: () => save(), open: () => fileIn.click(),
+  listMaps, openSaved, exportSaved, renameSaved: renameMap, deleteSaved: deleteMap, current: () => ({ id: curId, name: curName }), saveAs: () => save(true), forgetCurrent: (id: string) => { if (id === curId) setCurrent(null); }, newMap, exportPng, zoomBy, zoomTo, fit, keyEdit, deleteSel, duplicateSel,
   groupSel, ungroupSel, lockSel, unlockAll, lockedCount, selected, loadTemplate,
   toggleFrame, setFrameTitle, hasFrame: () => !!doc.frame, frameTitle: () => doc.frame?.title ?? lastTitle,
   generateCity: () => { const l = ui.sel?.type === 'line' ? ui.sel.obj : null; if (l) generateFor(l); }, rerollCity, canReroll, newSeed,
@@ -625,14 +670,14 @@ requestAnimationFrame(frame);
   let restored = false;
   try {
     const saved = await loadAutosave();
-    if (saved && !history.canUndo) { doc.load(saved); if (doc.sprites.length || doc.lines.length || doc.labels.length || doc.terrain.chunks.size) { Object.assign(cam, fitCam()); toast('Letzte Sitzung wiederhergestellt'); restored = true; } }
+    if (saved && !history.canUndo) { doc.load(saved); if (doc.sprites.length || doc.lines.length || doc.labels.length || doc.terrain.chunks.size) { Object.assign(cam, fitCam()); toast('Letzte Sitzung wiederhergestellt'); restored = true; unsaved = false; } }
   } catch { /* ignore a broken autosave */ }
   ready = true;
   if (!restored) uiApi.showIntro(wrap);
 })();
 
 (window as any).__map = {
-  invalidate, doc, cam, ui, generateFor, toggleFrame, setFrameTitle, rerollCity, histSerialOf: () => histSerial, history, view, setTool, undo, redo, flush, renderWhole, SPRITES, SEA: SEA_RGB, loadTemplate, selectAll, groupSel, lockSel, unlockAll, TEMPLATES, ready: () => ready,
+  invalidate, doc, cam, ui, generateFor, toggleFrame, setFrameTitle, rerollCity, histSerialOf: () => histSerial, history, view, setTool, undo, redo, flush, renderWhole, SPRITES, SEA: SEA_RGB, loadTemplate, save, openSaved, listMaps, selectAll, groupSel, lockSel, unlockAll, TEMPLATES, ready: () => ready,
   /** screen (client) positions of the rotate and scale handles of the selection, for tests */
   handles() {
     const b = selBox(ctx, ui.sel); if (!b) return null;

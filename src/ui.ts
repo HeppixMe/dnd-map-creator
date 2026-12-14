@@ -1,4 +1,5 @@
 import type { Doc, LineType } from './doc';
+import type { MapMeta } from './store';
 import { FOREST_KINDS, type ForestKind } from './biomes';
 import { CITY_KINDS, CULTURES, type CityKind, type Culture } from './citygen';
 import { GROUP_NAMES, LINE_DEF, LINE_DEFS, isArea, type LineGroup } from './lines';
@@ -11,7 +12,10 @@ import { LABEL_LEVELS, type LabelLevel, type Tool, type UIState } from './types'
 export interface UIApi {
   ui: UIState; doc: Doc;
   canUndo(): boolean; canRedo(): boolean; zoom(): number;
-  setTool(t: Tool): void; undo(): void; redo(): void; save(): void; open(): void; newMap(): void; exportPng(whole: boolean): void;
+  setTool(t: Tool): void; undo(): void; redo(): void; save(): Promise<void>; saveAs(): Promise<void>; open(): void;
+  listMaps(): Promise<MapMeta[]>; openSaved(id: string): Promise<boolean>; exportSaved(id: string | null): Promise<void>; renameSaved(id: string, name: string): Promise<void>; deleteSaved(id: string): Promise<void>;
+  current(): { id: string | null; name: string }; forgetCurrent(id: string): void;
+  newMap(): void; exportPng(whole: boolean): void;
   zoomBy(f: number): void; zoomTo(z: number): void; fit(): void;
   keyEdit(fn: () => void): void; deleteSel(): void; duplicateSel(): void;
   groupSel(): void; ungroupSel(): void; lockSel(): void; unlockAll(): void; lockedCount(): number; selected(): SelObj[];
@@ -45,7 +49,8 @@ const SHORTCUTS: [string, string][] = [
   ['Entf', 'Auswahl löschen'],
   ['Pfeiltasten', 'Auswahl verschieben (Umschalt: größere Schritte), sonst Karte verschieben'],
   ['Q  E  + −', 'Auswahl drehen / skalieren'],
-  ['Strg+S', 'Als JSON speichern'],
+  ['Strg+S', 'Karte auf diesem Gerät speichern (Umschalt: unter neuem Namen)'],
+  ['Strg+O', 'Meine Karten: Galerie der gespeicherten Karten'],
   ['0', 'Ganze Karte anzeigen'],
   ['Esc', 'Auswahl aufheben, Linie abbrechen, zurück zu Auswählen'],
   ['Doppelklick', 'Linie: Punkt einfügen oder löschen · Text: bearbeiten'],
@@ -86,7 +91,7 @@ export function createUI(api: UIApi) {
     h('button', { 'data-level-zoom': k, 'data-tip': 'Zoom auf ' + k[0].toUpperCase() + k.slice(1), onclick: (e: Event) => { api.zoomTo({ kontinent: 0.06, region: 0.4, stadt: 2.5 }[k]); (e.currentTarget as HTMLElement).blur(); } }, k[0].toUpperCase() + k.slice(1)));
   top.append(
     h('div', { class: 'brand' }, '🗺 Weltenkarte'),
-    h('div', { class: 'grp' }, act('new', '＋ Neu', 'Neue Karte', api.newMap), act('open', '📂 Öffnen', 'JSON öffnen', api.open, 'Strg+O'), act('save', '💾 Speichern', 'Als JSON speichern', api.save, 'Strg+S'), act('templates', '📚 Vorlagen', 'Beispielkarten und Vorlagen laden', () => openTemplates())),
+    h('div', { class: 'grp' }, act('new', '＋ Neu', 'Neue Karte', api.newMap), act('gallery', '🗂 Meine Karten', 'Alle auf diesem Gerät gespeicherten Karten ansehen und öffnen', () => openGallery(), 'Strg+O'), act('save', '💾 Speichern', 'Auf diesem Gerät speichern (im Browser dieses Geräts)', api.save, 'Strg+S'), act('templates', '📚 Vorlagen', 'Beispielkarten und Vorlagen laden', () => openTemplates())),
     h('div', { class: 'grp' }, act('export-whole', '⬇ PNG Karte', 'Ganze Karte als PNG, alle Objekte sichtbar', () => api.exportPng(true)), act('export-view', '⬇ PNG Ansicht', 'Aktuellen Ausschnitt als PNG', () => api.exportPng(false))),
     h('div', { class: 'grp' }, undoB, redoB),
     h('div', { class: 'spacer' }),
@@ -300,12 +305,40 @@ export function createUI(api: UIApi) {
     tplDlg.showModal();
   }
 
+  // ---------- gallery of saved maps ----------
+  const galDlg = $('gallery') as HTMLDialogElement;
+  const fmtDate = (t: number) => new Date(t).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
+  const fmtSize = (b: number) => b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' KB';
+  async function openGallery() {
+    if (!galDlg.open) galDlg.showModal();
+    let maps: MapMeta[] = [];
+    try { maps = await api.listMaps(); } catch { /* unavailable storage: show empty list */ }
+    const cur = api.current().id;
+    const card = (m: MapMeta) => h('div', { class: 'mapcard' + (m.id === cur ? ' cur' : ''), 'data-map': m.id },
+      h('button', { class: 'thumb', 'data-open-map': m.id, 'aria-label': `${m.name} öffnen`, onclick: async () => { if (await api.openSaved(m.id)) galDlg.close(); } }, h('img', { src: m.thumb, alt: '' })),
+      h('div', { class: 'mi' }, h('b', {}, m.name, m.id === cur ? ' (geöffnet)' : ''), h('span', {}, `${fmtDate(m.updated)} · ${fmtSize(m.bytes)}`), h('span', {}, `${m.sprites} Sprites · ${m.lines} Linien · ${m.labels} Texte`)),
+      h('div', { class: 'ma' },
+        h('button', { onclick: async () => { if (await api.openSaved(m.id)) galDlg.close(); } }, 'Öffnen'),
+        h('button', { 'data-rename-map': m.id, onclick: async () => { const n = prompt('Neuer Name:', m.name); if (n && n.trim()) { await api.renameSaved(m.id, n.trim().slice(0, 80)); void openGallery(); } } }, 'Umbenennen'),
+        h('button', { onclick: () => void api.exportSaved(m.id) }, 'Exportieren'),
+        h('button', { class: 'danger', 'data-delete-map': m.id, onclick: async () => { if (confirm(`"${m.name}" endgültig von diesem Gerät löschen?`)) { await api.deleteSaved(m.id); api.forgetCurrent(m.id); void openGallery(); } } }, 'Löschen')));
+    galDlg.replaceChildren(h('h3', { style: 'margin-top:0' }, 'Meine Karten'),
+      h('p', { class: 'note', style: 'color:var(--mute);margin-top:0' }, 'Diese Karten sind in diesem Browser auf diesem Gerät gespeichert. Sie werden nicht hochgeladen. Wenn du die Browserdaten löschst, sind sie weg: sichere wichtige Karten mit "Exportieren".'),
+      maps.length ? h('div', { class: 'mapgrid' }, ...maps.map(card)) : h('p', { class: 'note empty' }, 'Noch keine Karte gespeichert. Mit "Speichern" (Strg+S) erscheint sie hier.'),
+      h('div', { class: 'actions' },
+        h('button', { 'data-action': 'save-now', onclick: async () => { await api.save(); void openGallery(); } }, '💾 Aktuelle Karte speichern'),
+        h('button', { 'data-action': 'save-as', onclick: async () => { await api.saveAs(); void openGallery(); } }, 'Speichern unter …'),
+        h('button', { onclick: () => void api.exportSaved(null) }, 'Aktuelle als Datei'),
+        h('button', { onclick: () => { galDlg.close(); api.open(); } }, 'Datei importieren')),
+      h('div', { class: 'actions' }, h('button', { onclick: () => galDlg.close() }, 'Schließen')));
+  }
+
   // ---------- help ----------
   const help = $('help') as HTMLDialogElement;
   function openHelp() {
     help.replaceChildren(h('h3', { style: 'margin-top:0' }, 'Bedienung'),
       h('table', {}, ...SHORTCUTS.map(([k, d]) => h('tr', {}, h('td', {}, k), h('td', {}, d)))),
-      h('p', { class: 'note', style: 'color:var(--mute)' }, 'Die Karte wird automatisch im Browser gesichert (IndexedDB, auch große Karten). Mit "Speichern" erhältst du eine JSON-Datei, mit "PNG Karte" ein großes Bild mit allen Objekten.'),
+      h('p', { class: 'note', style: 'color:var(--mute)' }, 'Die Karte wird automatisch im Browser gesichert (IndexedDB, auch große Karten). Mit "Speichern" legst du sie zusätzlich unter einem Namen in "Meine Karten" ab (nur auf diesem Gerät, in diesem Browser), mit "PNG Karte" ein großes Bild mit allen Objekten.'),
       h('div', { class: 'actions' }, h('button', { onclick: () => help.close() }, 'Schließen')));
     help.showModal();
   }
@@ -346,5 +379,5 @@ export function createUI(api: UIApi) {
   }
   const doc_counts = () => `${api.doc.sprites.length} Sprites · ${api.doc.lines.length} Linien · ${api.doc.labels.length} Texte`;
 
-  return { sync, toast, openHelp, openTemplates, showIntro, requestTextFocus() { wantTextFocus = true; sig = ''; } };
+  return { sync, toast, openHelp, openTemplates, openGallery, showIntro, requestTextFocus() { wantTextFocus = true; sig = ''; } };
 }

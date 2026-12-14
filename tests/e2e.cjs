@@ -182,12 +182,19 @@ const P = (x, y) => [OX + x, OY + y];
 
   // ---- save -> new -> open round-trip ----
   const beforeObj = await p.evaluate(() => JSON.stringify([__map.doc.sprites, __map.doc.lines, __map.doc.labels])); const landBefore = (await S()).land;
-  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-action=save]')]);
+  await p.click('[data-action=save]'); await p.waitForTimeout(600); ok((await toastText()).includes('auf diesem Gerät gespeichert'), 'save toast (stored on this device)');
+  await p.click('[data-action=gallery]'); await p.waitForSelector('.mapcard'); ok(await p.locator('.mapcard').count() === 1 && await p.locator('.mapcard img').getAttribute('src').then(v => v.startsWith('data:image')), 'gallery shows the saved map with a thumbnail');
+  await p.screenshot({ path: path.join(OUT, 'gallery.png') });
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('.mapcard button:has-text("Exportieren")')]);
   const file = path.join(OUT, 'karte.json'); await dl.saveAs(file);
-  const json = JSON.parse(fs.readFileSync(file, 'utf8')); ok(json.format === 'dnd-map-creator' && json.version === 1, 'JSON header'); ok((await toastText()).includes('gespeichert'), 'save toast');
-  await p.click('[data-action=new]'); ok((await S()).s === 0 && (await S()).land === 0, 'Neu clears the map');
-  await p.setInputFiles('input[type=file]', file); await p.waitForTimeout(300);
-  ok(beforeObj === await p.evaluate(() => JSON.stringify([__map.doc.sprites, __map.doc.lines, __map.doc.labels])), 'objects identical after open'); ok((await S()).land === landBefore, 'terrain identical after open');
+  const json = JSON.parse(fs.readFileSync(file, 'utf8')); ok(json.format === 'dnd-map-creator' && json.version === 1, 'JSON export header');
+  await p.keyboard.press('Escape'); await p.click('[data-action=new]'); ok((await S()).s === 0 && (await S()).land === 0, 'Neu clears the map');
+  await p.click('[data-action=gallery]'); await p.waitForSelector('.mapcard'); await p.click('.mapcard button:has-text("Öffnen")'); await p.waitForTimeout(400);
+  ok(beforeObj === await p.evaluate(() => JSON.stringify([__map.doc.sprites, __map.doc.lines, __map.doc.labels])), 'objects identical after opening from the gallery'); ok((await S()).land === landBefore, 'terrain identical after opening from the gallery');
+  await p.click('[data-action=new]'); await p.setInputFiles('input[type=file]', file); await p.waitForTimeout(300);
+  ok(beforeObj === await p.evaluate(() => JSON.stringify([__map.doc.sprites, __map.doc.lines, __map.doc.labels])), 'objects identical after JSON import');
+  await p.click('[data-action=save]'); await p.waitForTimeout(500); await p.click('[data-action=gallery]'); await p.waitForSelector('.mapcard'); ok(await p.locator('.mapcard').count() === 2, 'imported map saved as a second entry');
+  await p.click('[data-delete-map] >> nth=0'); await p.waitForTimeout(400); ok(await p.locator('.mapcard').count() === 1, 'delete removes a map from the gallery'); await p.keyboard.press('Escape');
   fs.writeFileSync(path.join(OUT, 'bad.json'), '{"format":"x"}'); await p.setInputFiles('input[type=file]', path.join(OUT, 'bad.json')); await p.waitForTimeout(200);
   ok((await toastText()).includes('Laden fehlgeschlagen') && (await S()).land === landBefore, 'bad file rejected with toast');
 

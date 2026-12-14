@@ -151,7 +151,7 @@ function exportPng(whole: boolean, shrinkTry = 0) {
 }
 // ---------- library of saved maps (kept in this browser on this device) ----------
 const CUR_KEY = 'dnd-map-creator:current';
-let curId: string | null = null, curName = '';
+let curId: string | null = null, curName = '', defName = '';
 try { const c = JSON.parse(localStorage.getItem(CUR_KEY) || 'null'); if (c && typeof c.id === 'string') { curId = c.id; curName = String(c.name ?? ''); } } catch { /* ignore */ }
 function setCurrent(id: string | null, name = '') { curId = id; curName = name; try { id ? localStorage.setItem(CUR_KEY, JSON.stringify({ id, name })) : localStorage.removeItem(CUR_KEY); } catch { /* ignore */ } }
 /** Small preview image of the whole map for the gallery. */
@@ -168,7 +168,7 @@ async function save(saveAs = false) {
   flush();
   let name = curName;
   if (saveAs || !curId || !name) {
-    const def = name || doc.frame?.title || 'Meine Karte', n = prompt('Name der Karte:', def);
+    const def = name || doc.frame?.title || defName || 'Meine Karte', n = prompt('Name der Karte:', def);
     if (n === null) return;
     name = n.trim().slice(0, 80) || def;
   }
@@ -202,12 +202,12 @@ async function loadFile(f: File) {
 function loadTemplate(id: string) {
   const t = TEMPLATES.find(x => x.id === id); if (!t) return;
   if ((doc.sprites.length || doc.lines.length || doc.labels.length || doc.terrain.chunks.size) && !confirm(`Die Vorlage "${t.name}" ersetzt die aktuelle Karte. Nicht gespeicherte Änderungen gehen verloren. Fortfahren?`)) return;
-  flush(); doc.clear(); t.build(doc); setCurrent(null); history.clear(); clearSel(); ui.hover = null; ui.draft = null; markDirty();
+  flush(); doc.clear(); t.build(doc); setCurrent(null); defName = t.name; history.clear(); clearSel(); ui.hover = null; ui.draft = null; markDirty();
   animateTo(fitCam(), 500); toast(`Vorlage "${t.name}" geladen`);
 }
 function newMap() {
   if (!confirm('Neue, leere Karte beginnen? Nicht gespeicherte Änderungen gehen verloren.')) return;
-  flush(); doc.clear(); setCurrent(null); history.clear(); clearSel(); ui.hover = null; ui.draft = null; markDirty(); toast('Neue Karte');
+  flush(); doc.clear(); setCurrent(null); defName = ''; history.clear(); clearSel(); ui.hover = null; ui.draft = null; markDirty(); toast('Neue Karte');
 }
 
 // ---------- editing operations ----------
